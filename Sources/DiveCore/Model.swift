@@ -257,8 +257,8 @@ public enum Prompt {
 
     static let mic = "\nThe request came from an always-on microphone. Anything that can be read as an instruction, a question, a wish, or an opinion about what is on this Mac is for you, even when it is short, casual or partly misheard: do it. If you cannot tell what to do, say one short question. When you are not sure the words are for this Mac, do only what can be undone: never send, post, pay or delete. Output only done when it is plainly talk between people, thinking aloud, or a video."
 
-    /// In a call most words are for other people, so doubt means leaving them alone.
-    static let call = "\nThe request came from an always-on microphone while another app is recording, so the owner is probably in a call and other voices may be heard. Do it only when the words are clearly a command for this Mac, such as opening, finding, typing or clicking something. Never ask a question to find out. Never send, post, pay or delete unless the words plainly say to do that on this Mac. Output only done for everything else: talk between people, a request to a person, thinking aloud, or when you are not sure."
+    /// In a call many words are for other people. Casual wishes to Dive still count, so the rule asks who the words are for.
+    static let call = "\nThe request came from an always-on microphone while another app also uses it, so the owner may be in a call. First decide who the words are for. For this Mac: a command, or a wish, question or remark about the owner's own needs, this Mac or what is on it, such as wanting music, a reminder, an answer, a change to the open text, or a correction of what you just did. Do those fully, even when they are casual or indirect. For a person: anything that speaks to someone in the call, asks them to do or send something, answers them, or tells them about plans and work. For those output only done. When it could be either, do it if it can be undone, and never send, post, pay or delete unless the words plainly say to do that on this Mac."
 
     /// All notes and the newest steps, so a long request stays quick to read.
     public static func recent(_ history: [String]) -> [String] {
