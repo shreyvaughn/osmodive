@@ -28,6 +28,11 @@ public enum OpenTalk: Equatable, Sendable {
     /// Only the name, so the request comes next.
     public static func calls(_ text: String) -> Bool { text.range(of: name + #"[\s,.!?:]*$"#, options: .regularExpression) != nil }
 
+    /// Whether hands-free may act on these words. When the name is needed, only "stop" and "stop listening" work without it.
+    public static func heeds(_ text: String, nameNeeded: Bool) -> Bool {
+        !nameNeeded || direct(text) != nil || [.stop, .off].contains(kind(text))
+    }
+
     /// The request after Dive's name. Then there is no doubt who the words are for.
     public static func direct(_ text: String) -> String? {
         guard let r = text.range(of: name + #"\b[,.!?: ]+(?=\S)"#, options: .regularExpression) else { return nil }

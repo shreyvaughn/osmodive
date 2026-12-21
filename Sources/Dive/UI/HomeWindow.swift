@@ -314,6 +314,9 @@ private struct ListeningPage<M: DiveModel>: View {
             RowDivider()
             ToggleRow(title: "Only listen after “OsmoDive”", symbol: "text.bubble.fill", tint: .indigo,
                       detail: "Ignores talk that does not start with its name. “Stop” always works.", isOn: $engine.nameOnly)
+            RowDivider()
+            ToggleRow(title: "Keep listening during calls", symbol: "phone.fill", tint: .green,
+                      detail: engine.listensInCalls ? "While another app uses the microphone, start with “OsmoDive”." : "Pauses while another app uses the microphone.", isOn: $engine.listensInCalls)
         }
         SettingsSection("Eye tracking") {
             SettingRow("Eye tracking", symbol: "eye.fill", tint: .teal, detail: "Say “open this” and look at it. Uses the camera while OsmoDive listens. Camera pictures stay on this Mac.", badge: "Experimental") {

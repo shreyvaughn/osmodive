@@ -9,6 +9,7 @@ import SwiftUI
     var handsFree: Bool { get }
     func switchHandsFree(_ on: Bool)
     var nameOnly: Bool { get set }
+    var listensInCalls: Bool { get set }
     var asks: Bool { get set }
     var eyes: Bool { get }
     func setEyes(_ on: Bool)
@@ -46,6 +47,7 @@ extension Engine: DiveModel {
     let talkKey = TalkKey()
     @Published var handsFree = false
     @Published var nameOnly = false
+    @Published var listensInCalls = false
     @Published var asks = true
     @Published var eyes = false
     @Published var showEyes = false

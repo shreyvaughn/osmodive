@@ -141,6 +141,12 @@ private final class NoBrain: Brain {
     }
     /// After the name alone, the next words are the request.
     private var calledUntil = ContinuousClock.now
+    /// Hands-free goes on while another app records, such as a call. Off, it pauses until that app is done.
+    @Published var listensInCalls = !testing && UserDefaults.standard.bool(forKey: "listensInCalls") {
+        didSet { if !testing { UserDefaults.standard.set(listensInCalls, forKey: "listensInCalls") }; mic.shares = listensInCalls }
+    }
+    /// In a call the owner talks to other people, so requests need the name even when "Only listen after" is off.
+    private var needsName: Bool { nameOnly || mic.shared }
     @Published var showEyes = UserDefaults.standard.bool(forKey: "showEyes") { didSet { UserDefaults.standard.set(showEyes, forKey: "showEyes"); watchEyes() } }
     private var following: Task<Void, Never>?
     @Published private(set) var eyes = UserDefaults.standard.bool(forKey: "eyes")
@@ -207,21 +213,22 @@ private final class NoBrain: Brain {
         }
         mic.onSpeech = { [weak self] in
             guard let self, self.question == nil else { return }
-            if self.running { if self.handsFree, !self.nameOnly, !self.speaker.isSpeaking { self.heldFor = "-"; self.holdStill("") }; return }
+            if self.running { if self.handsFree, !self.needsName, !self.speaker.isSpeaking { self.heldFor = "-"; self.holdStill("") }; return }
             self.begin()
             guard let front = Front.current() else { return }
             self.early = Task { [screen = self.screen] in await screen.scan(front) }
         }
         mic.onPartial = { [weak self] text, paused in self?.partial(text, paused: paused) }
         mic.onWords = { [weak self] text, quiet in self?.heard(text, quiet: quiet) }
-        mic.onMissed = { [weak self] in if let self, !self.running, !self.nameOnly { self.finish("I missed that. Say it again.") } }
-        mic.onHeld = { [weak self] other in
+        mic.onMissed = { [weak self] in if let self, !self.running, !self.needsName { self.finish("I missed that. Say it again.") } }
+        mic.shares = listensInCalls
+        mic.onOther = { [weak self] other in
             guard let self, self.handsFree else { return }
             self.begin()
             guard !self.running else { return }
             let name = other.flatMap { b in NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == b }?.localizedName } ?? "another app"
             self.hide?.cancel()
-            self.show(other == nil ? "Hands-free: listening" : "Hands-free paused: \(name) is using the microphone")
+            self.show(other == nil ? "Hands-free: listening" : self.mic.shared ? "Hands-free: \(name) is using the microphone too. Start with “OsmoDive”." : "Hands-free paused: \(name) is using the microphone")
         }
         mic.onError = { [weak self] m in self?.setHandsFree(false, m) }
         // Nobody is there to see what it does.
@@ -299,7 +306,7 @@ private final class NoBrain: Brain {
 
     /// The words so far. Opens the apps named first, and lets the AI think about the rest early.
     private func partial(_ text: String, paused: Bool) {
-        if handsFree, nameOnly, calledUntil < .now, OpenTalk.direct(text) == nil { return }
+        if handsFree, needsName, calledUntil < .now, OpenTalk.direct(text) == nil { return }
         if running, handsFree, !speaker.isSpeaking { holdStill(text) }
         guard !running, hands == nil, question == nil, waiting.isEmpty, ahead.touches == touches else { return }
         if handsFree, speaker.isSpeaking, !mic.echoCancelled { return }
@@ -439,7 +446,7 @@ private final class NoBrain: Brain {
             guard self.parakeet.ready else { return self.setHandsFree(false, "The speech model did not start. Quit and reopen OsmoDive.") }
             do { if microphone { try await self.mic.start() } } catch { return self.setHandsFree(false, error.localizedDescription) }
             guard self.handsFree else { return self.mic.stop() }
-            self.finish(self.nameOnly ? "Hands-free is on. Start with \"OsmoDive\"." : "Hands-free is on. Just talk.")
+            self.finish(self.needsName ? "Hands-free is on. Start with \"OsmoDive\"." : "Hands-free is on. Just talk.")
             while self.handsFree {
                 try? await sleepMS(15_000)
                 if self.handsFree, !self.running, self.lastUse.duration(to: .now) > .seconds(1800) { self.setHandsFree(false, "Hands-free off after 30 quiet minutes") }
@@ -462,7 +469,7 @@ private final class NoBrain: Brain {
         calledUntil = .now
         let words = OpenTalk.direct(text)
         // Someone else may be talking. Only "stop" needs no name.
-        if nameOnly, words == nil, ![.stop, .off].contains(OpenTalk.kind(text)) { return }
+        if !OpenTalk.heeds(text, nameNeeded: needsName) { return }
         switch OpenTalk.kind(words ?? text) {
         case .ignore: return
         case .off: setHandsFree(false)
@@ -1454,7 +1461,7 @@ private final class NoBrain: Brain {
         hide = Task { [weak self] in try? await sleepMS(long ? 9000 : 2500); if !Task.isCancelled {
             // While work goes on or the microphone is on, the pill stays up to show it.
             if self?.listening == true { return }
-            if let left = self?.jobs.last { self?.status = left.line } else if self?.handsFree == true { if self?.running == false { self?.status = self?.mic.held == true ? "Hands-free paused: another app is using the microphone" : "Hands-free: listening" } } else { self?.visible = false }
+            if let left = self?.jobs.last { self?.status = left.line } else if self?.handsFree == true { if self?.running == false { self?.status = self?.mic.held == true ? "Hands-free paused: another app is using the microphone" : self?.mic.shared == true ? "Hands-free: start with “OsmoDive”" : "Hands-free: listening" } } else { self?.visible = false }
         } }
     }
 }

@@ -40,8 +40,14 @@ final class Mono16 {
     var onMissed: () -> Void = {}
     var onError: (String) -> Void = { _ in }
     /// Another app started recording (its bundle name) or stopped (nil).
-    var onHeld: (String?) -> Void = { _ in }
-    private(set) var held = false
+    var onOther: (String?) -> Void = { _ in }
+    /// The app that records at the same time, such as a call. Nil when Dive has the microphone to itself.
+    private var other: String?
+    /// Whether to go on listening while another app records. When it is off, Dive leaves the microphone to that app.
+    var shares = false { didSet { if shares != oldValue { settle() } } }
+    var held: Bool { other != nil && !shares }
+    var shared: Bool { other != nil && shares }
+    private var cancelEcho = true
     private var aside: Task<Void, Never>?
     private(set) var blocks = 0
     /// Test mode only.
@@ -67,20 +73,23 @@ final class Mono16 {
     func start(cancelEcho: Bool = true) async throws {
         stop()
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw DiveError("Enable Microphone for OsmoDive under Privacy & Security.") }
-        if let other = await OtherMic.recording() { held = true; onHeld(other) } else { try capture(cancelEcho: cancelEcho) }
+        self.cancelEcho = cancelEcho
+        other = await OtherMic.recording()
+        if !held { try capture(cancelEcho: cancelEcho) }
+        if let other { onOther(other) }
         aside = Task { [weak self] in
             var free = 0
             while !Task.isCancelled {
                 try? await sleepMS(250)
-                let other = await OtherMic.recording()
+                let now = await OtherMic.recording()
                 guard !Task.isCancelled, let self else { return }
-                if let other {
+                if let now {
                     free = 0
-                    if !self.held { self.held = true; self.release(); self.clear(); self.onHeld(other) }
-                } else if self.held {
+                    if self.other == nil { self.other = now; self.settle() }
+                } else if self.other != nil {
                     // A short gap is the other app between two takes.
                     free += 1
-                    if free >= 3 { self.held = false; self.restarts = 0; try? self.capture(cancelEcho: cancelEcho); self.onHeld(nil) }
+                    if free >= 3 { self.other = nil; self.settle() }
                 }
             }
         }
@@ -98,6 +107,15 @@ final class Mono16 {
                 try? self.capture(cancelEcho: cancelEcho && self.restarts < 3)
             }
         }
+    }
+
+    /// Takes or leaves the microphone after another app started or stopped recording, or the switch changed.
+    /// Words from around the change belong to neither side, so they are dropped.
+    private func settle() {
+        guard aside != nil else { return }
+        clear()
+        if held { release() } else if engine == nil { restarts = 0; try? capture(cancelEcho: cancelEcho) }
+        onOther(other)
     }
 
     private func capture(cancelEcho: Bool) throws {
@@ -212,5 +230,5 @@ final class Mono16 {
         engine?.inputNode.removeTap(onBus: 0); engine?.stop(); engine = nil
     }
 
-    func stop() { watch?.cancel(); watch = nil; aside?.cancel(); aside = nil; held = false; restarts = 0; release(); clear(); boundary = RoomEar() }
+    func stop() { watch?.cancel(); watch = nil; aside?.cancel(); aside = nil; other = nil; restarts = 0; release(); clear(); boundary = RoomEar() }
 }
