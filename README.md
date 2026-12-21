@@ -82,7 +82,7 @@ Pick it in the OsmoDive window under "AI Model". On first start OsmoDive checks 
 
 It starts before you finish the sentence: "Open Spotify and..." opens Spotify while you say the rest. Everything else waits for your last word. While you talk the AI may already plan. With a plan or an API key, those early plans count as usage (up to three per request with Claude or ChatGPT, one with an API key, none with a local model).
 
-Hands-free is off at launch. It switches off when the screen locks or sleeps, and after 30 quiet minutes. It lets go of the microphone while another app records. To use it in a call, switch on "Keep listening during calls" under "Listening": it then acts only on requests that start with "OsmoDive", and on "stop". The people in the call still hear you, unless you mute yourself there.
+Hands-free is off at launch. It switches off when the screen locks or sleeps, and after 30 quiet minutes. It lets go of the microphone while another app records. To use it in a call, switch on "Keep listening during calls" under "Listening": it then acts only on requests that start with "OsmoDive", and on "stop". To talk without the name there, switch off "Say OsmoDive first in calls": the words it hears in the call then go to your AI model as text, which picks out the commands, and that counts toward your plan. The people in the call still hear you, unless you mute yourself there.
 
 ## Two modes
 - **Ask before risky steps** (default): sending, deleting and paying wait for your Yes. In hands-free, Yes needs a click, because the microphone hears other people too.

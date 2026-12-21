@@ -145,8 +145,11 @@ private final class NoBrain: Brain {
     @Published var listensInCalls = !testing && UserDefaults.standard.bool(forKey: "listensInCalls") {
         didSet { if !testing { UserDefaults.standard.set(listensInCalls, forKey: "listensInCalls") }; mic.shares = listensInCalls }
     }
-    /// In a call the owner talks to other people, so requests need the name even when "Only listen after" is off.
-    private var needsName: Bool { nameOnly || mic.shared }
+    /// In a call the owner talks to other people, so requests need the name there. Off, the AI picks out the commands.
+    @Published var nameInCalls = testing || UserDefaults.standard.object(forKey: "nameInCalls") as? Bool ?? true {
+        didSet { if !testing { UserDefaults.standard.set(nameInCalls, forKey: "nameInCalls") }; begin() }
+    }
+    private var needsName: Bool { nameOnly || (mic.shared && nameInCalls) }
     @Published var showEyes = UserDefaults.standard.bool(forKey: "showEyes") { didSet { UserDefaults.standard.set(showEyes, forKey: "showEyes"); watchEyes() } }
     private var following: Task<Void, Never>?
     @Published private(set) var eyes = UserDefaults.standard.bool(forKey: "eyes")
@@ -228,7 +231,7 @@ private final class NoBrain: Brain {
             guard !self.running else { return }
             let name = other.flatMap { b in NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == b }?.localizedName } ?? "another app"
             self.hide?.cancel()
-            self.show(other == nil ? "Hands-free: listening" : self.mic.shared ? "Hands-free: \(name) is using the microphone too. Start with “OsmoDive”." : "Hands-free paused: \(name) is using the microphone")
+            self.show(other == nil ? "Hands-free: listening" : self.mic.shared ? "Hands-free: \(name) is using the microphone too." + (self.needsName ? " Start with “OsmoDive”." : "") : "Hands-free paused: \(name) is using the microphone")
         }
         mic.onError = { [weak self] m in self?.setHandsFree(false, m) }
         // Nobody is there to see what it does.
@@ -351,7 +354,7 @@ private final class NoBrain: Brain {
             let (seen, note, _) = await self.pointed(shot, OpenTalk.points(text) ? self.ahead.spot : nil)
             guard self.ahead.id == id else { return }
             let places = self.places(text)
-            let turn = Prompt.turn(app: seen.app, targets: seen.targets, request: text, history: self.ahead.did, openMic: self.handsFree && !direct, pointing: note, talk: self.recent,
+            let turn = Prompt.turn(app: seen.app, targets: seen.targets, request: text, history: self.ahead.did, openMic: self.handsFree && !direct, inCall: self.mic.shared, pointing: note, talk: self.recent,
                                    windows: places, screens: places == nil ? [] : Look.screens(), pictures: self.pictures)
             self.ahead.guess = Guess(key: key, shot: seen, brain: self.fast, lines: self.fast.lines(for: turn), places: places)
         }
@@ -991,7 +994,7 @@ private final class NoBrain: Brain {
             }
             if began.duration(to: .now) > .seconds(1200) { throw DiveError("That took over 20 minutes, so I stopped.") }
             let picture = pictures ? job.picture : nil
-            let turn = Prompt.turn(app: shot.app, targets: shot.targets, request: request, history: Prompt.recent(history), openMic: handsFree && !named, text: text, pointing: pointing, talk: recent, others: jobs.filter { o in o !== job && !job.after.contains { $0 === o } }.map { "#\($0.id) \(Prompt.quote($0.text, 160)) (now: \(Prompt.quote($0.line, 80)))" },
+            let turn = Prompt.turn(app: shot.app, targets: shot.targets, request: request, history: Prompt.recent(history), openMic: handsFree && !named, inCall: mic.shared, text: text, pointing: pointing, talk: recent, others: jobs.filter { o in o !== job && !job.after.contains { $0 === o } }.map { "#\($0.id) \(Prompt.quote($0.text, 160)) (now: \(Prompt.quote($0.line, 80)))" },
                                    windows: windows, screens: windows == nil ? [] : Look.screens(), pictures: pictures && job.looks < Glimpse.most, picture: picture)
             pointing = ""
             if let windows { job.places = windows }
@@ -1124,7 +1127,8 @@ private final class NoBrain: Brain {
         // Silence looked like a fault. Say that the words were heard and left alone.
         if mark.steps == 0, !mark.said {
             mark.ignored = true
-            show("Heard, not done: “\(request.prefix(60))”" + (handsFree ? ". Say “OsmoDive” first to make sure." : ""))
+            // In a call that is most of what is said, and showing it each time would be in the way.
+            show(handsFree && mic.shared ? "Hands-free: listening" : "Heard, not done: “\(request.prefix(60))”" + (handsFree ? ". Say “OsmoDive” first to make sure." : ""))
         }
         log()
     }
@@ -1461,7 +1465,7 @@ private final class NoBrain: Brain {
         hide = Task { [weak self] in try? await sleepMS(long ? 9000 : 2500); if !Task.isCancelled {
             // While work goes on or the microphone is on, the pill stays up to show it.
             if self?.listening == true { return }
-            if let left = self?.jobs.last { self?.status = left.line } else if self?.handsFree == true { if self?.running == false { self?.status = self?.mic.held == true ? "Hands-free paused: another app is using the microphone" : self?.mic.shared == true ? "Hands-free: start with “OsmoDive”" : "Hands-free: listening" } } else { self?.visible = false }
+            if let left = self?.jobs.last { self?.status = left.line } else if self?.handsFree == true { if self?.running == false { self?.status = self?.mic.held == true ? "Hands-free paused: another app is using the microphone" : self?.mic.shared == true && self?.needsName == true ? "Hands-free: start with “OsmoDive”" : "Hands-free: listening" } } else { self?.visible = false }
         } }
     }
 }

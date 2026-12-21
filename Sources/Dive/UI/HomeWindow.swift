@@ -316,7 +316,12 @@ private struct ListeningPage<M: DiveModel>: View {
                       detail: "Ignores talk that does not start with its name. “Stop” always works.", isOn: $engine.nameOnly)
             RowDivider()
             ToggleRow(title: "Keep listening during calls", symbol: "phone.fill", tint: .green,
-                      detail: engine.listensInCalls ? "While another app uses the microphone, start with “OsmoDive”." : "Pauses while another app uses the microphone.", isOn: $engine.listensInCalls)
+                      detail: engine.listensInCalls ? "Goes on while another app uses the microphone." : "Pauses while another app uses the microphone.", isOn: $engine.listensInCalls)
+            if engine.listensInCalls, !engine.nameOnly {
+                RowDivider()
+                ToggleRow(title: "Say “OsmoDive” first in calls", symbol: "person.wave.2.fill", tint: .green,
+                          detail: engine.nameInCalls ? "Ignores the rest of the call." : "Just talk. The words of the call go to your AI model, which picks out the commands.", isOn: $engine.nameInCalls)
+            }
         }
         SettingsSection("Eye tracking") {
             SettingRow("Eye tracking", symbol: "eye.fill", tint: .teal, detail: "Say “open this” and look at it. Uses the camera while OsmoDive listens. Camera pictures stay on this Mac.", badge: "Experimental") {

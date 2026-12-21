@@ -13,4 +13,10 @@ import Testing
     @Test func outsideCallsNoNameIsNeeded() {
         #expect(OpenTalk.heeds("open Notes", nameNeeded: false))
     }
+    @Test func callsGetTheirOwnRule() {
+        func turn(_ mic: Bool, _ call: Bool) -> String { Prompt.turn(app: "A", targets: [], request: "x", history: [], openMic: mic, inCall: call) }
+        #expect(turn(true, true).contains(Prompt.call) && !turn(true, true).contains(Prompt.mic))
+        #expect(turn(true, false).contains(Prompt.mic) && !turn(true, false).contains(Prompt.call))
+        #expect(!turn(false, true).contains(Prompt.call))
+    }
 }

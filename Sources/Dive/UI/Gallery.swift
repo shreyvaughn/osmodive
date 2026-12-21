@@ -43,6 +43,8 @@ import SwiftUI
             ("window-home-speech-failed", window(model { $0.speechInstalled = false; $0.speechSetup.preview(.failed("The download stopped. Check your internet connection and try again.")) }, .home)),
             ("window-listening", window(model(), .listening)),
             ("window-listening-all-on", window(model { $0.handsFree = true; $0.nameOnly = true; $0.listensInCalls = true; $0.eyes = true; $0.showEyes = true }, .listening, height: 820)),
+            ("window-listening-calls-name", window(model { $0.handsFree = true; $0.listensInCalls = true }, .listening, height: 760)),
+            ("window-listening-calls-no-name", window(model { $0.handsFree = true; $0.listensInCalls = true; $0.nameInCalls = false }, .listening, height: 760)),
             ("window-listening-no-speech", window(model { $0.speechInstalled = false; $0.speechReady = false }, .listening)),
             ("window-ai-claude", window(model(), .ai)),
             ("window-ai-chatgpt-signed-out", window(model { $0.ai = ModelChoice(.chatgpt) }, .ai, height: 760)),
