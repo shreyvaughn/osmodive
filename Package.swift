@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Dive",
+    name: "SomkobDrive",
     platforms: [.macOS(.v13)],
     targets: [
-        .target(name: "DiveCore"),
-        .executableTarget(name: "Dive", dependencies: ["DiveCore"]),
-        .testTarget(name: "DiveCoreTests", dependencies: ["DiveCore"]),
+        .target(name: "SomkobDriveCore"),
+        .executableTarget(name: "SomkobDrive", dependencies: ["SomkobDriveCore"]),
+        .testTarget(name: "SomkobDriveCoreTests", dependencies: ["SomkobDriveCore"]),
     ],
     swiftLanguageModes: [.v5]
 )

@@ -163,7 +163,7 @@ jobs:
           {
             echo "## Install or update"
             echo
-            echo "- **Mac:** OsmoDive builds from its clone, so there is no Mac download. Press Update in the OsmoDive window or menu, or run \`git pull && Support/install\` in your clone."
+            echo "- **Mac:** SomkobDrive builds from its clone, so there is no Mac download. Press Update in the SomkobDrive window or menu, or run \`git pull && Support/install\` in your clone."
             echo "- **Windows:** download the zip for your PC (x64 or ARM64), unpack it and run OsmoDive.exe. It needs the .NET 10 Desktop Runtime. From this version on, Update in the tray menu or in settings installs new versions."
             echo
             echo "## Changes"
@@ -178,4 +178,4 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           gh release create "v$VERSION" zips/OsmoDive-win-x64.zip zips/OsmoDive-win-arm64.zip \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OsmoDive v$VERSION" --notes-file notes.md
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SomkobDrive v$VERSION" --notes-file notes.md

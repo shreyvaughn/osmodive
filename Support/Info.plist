@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleExecutable</key><string>Dive</string>
-  <key>CFBundleName</key><string>OsmoDive</string>
-  <key>CFBundleDisplayName</key><string>OsmoDive</string>
+  <key>CFBundleExecutable</key><string>SomkobDrive</string>
+  <key>CFBundleName</key><string>SomkobDrive</string>
+  <key>CFBundleDisplayName</key><string>SomkobDrive</string>
   <key>CFBundleIdentifier</key><string>local.skydive-lab.dive</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.6.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-  <key>CFBundleIconFile</key><string>Dive</string>
-  <key>NSMicrophoneUsageDescription</key><string>OsmoDive listens while you hold the talk key or while hands-free is on. Speech is turned into text on this Mac.</string>
+  <key>CFBundleIconFile</key><string>SomkobDriveIcon</string>
+  <key>NSMicrophoneUsageDescription</key><string>SomkobDrive records while you hold the talk key or use hands-free. With ElevenLabs Scribe enabled, speech is sent to ElevenLabs for transcription; otherwise speech recognition stays on this Mac.</string>
   <key>NSCameraUsageDescription</key><string>Only for eye tracking, which is off until you turn it on. Pictures are measured on this Mac and never saved or sent.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>OsmoDive turns your request into text on this Mac.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>SomkobDrive turns your request into text on this Mac.</string>
 </dict></plist>

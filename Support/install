@@ -1,21 +1,34 @@
 #!/bin/zsh
-# Builds OsmoDive, quits the running copy, installs it in /Applications and opens it.
+# Build SomkobDrive, replace the installed copy, and retire earlier app names safely.
 set -e
 cd "${0:A:h}/.."
 export DIVE_SIGN_IDENTITY="${DIVE_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')}"
 Support/build-app
-pkill -f '^/Applications/(Osmo ?)?Dive\.app/Contents/MacOS/Dive' || true
+# Verify a complete fresh bundle before touching the running installation.
+stage_root="$(mktemp -d /Applications/.SomkobDrive-install.XXXXXX)"
+trap 'rm -rf -- "$stage_root"' EXIT
+ditto ".build/SomkobDrive.app" "$stage_root/SomkobDrive.app"
+codesign --verify --strict "$stage_root/SomkobDrive.app"
+pkill -f '^/Applications/(SomkobDrive|OsmoDive|Osmo Dive|Dive)\.app/Contents/MacOS/(SomkobDrive|Dive)' || true
 sleep 1
-ditto ".build/OsmoDive.app" "/Applications/OsmoDive.app"
-codesign --verify --strict "/Applications/OsmoDive.app" && echo "Installed /Applications/OsmoDive.app"
-# Earlier names. The old copies go to the Trash.
-for old in "/Applications/Dive.app" "/Applications/Osmo Dive.app"; do
+previous=""
+if [ -e "/Applications/SomkobDrive.app" ]; then
+  previous="$HOME/.Trash/SomkobDrive previous $(date +%s)-$$.app"
+  mv "/Applications/SomkobDrive.app" "$previous"
+fi
+if ! mv "$stage_root/SomkobDrive.app" "/Applications/SomkobDrive.app"; then
+  [ -z "$previous" ] || mv "$previous" "/Applications/SomkobDrive.app"
+  exit 1
+fi
+codesign --verify --strict "/Applications/SomkobDrive.app" && echo "Installed /Applications/SomkobDrive.app"
+# Preserve the stable bundle ID and signing identity so existing settings, Keychain and permissions survive.
+for old in "/Applications/OsmoDive.app" "/Applications/Dive.app" "/Applications/Osmo Dive.app"; do
   if [ "$(defaults read "$old/Contents/Info" CFBundleIdentifier 2>/dev/null)" = local.skydive-lab.dive ]; then
-    mv "$old" ~/.Trash/"${old:t:r} old $(date +%s).app" && echo "Moved the old ${old:t} to the Trash"
+    mv "$old" ~/.Trash/"${old:t:r} old $(date +%s).app"
+    echo "Moved the earlier ${old:t} to the Trash"
   fi
 done
-[ -n "$DIVE_SIGN_IDENTITY" ] || echo "Signed without a developer certificate: macOS may ask for the permissions again after each update."
-# The app updates itself from this clone: "Update" runs git pull --ff-only and this script again.
-mkdir -p ~/Library/Application\ Support/OsmoDive
-print -r -- "$PWD" > ~/Library/Application\ Support/OsmoDive/source
-open "/Applications/OsmoDive.app"
+[ -n "$DIVE_SIGN_IDENTITY" ] || echo "Signed without a developer certificate: macOS may ask for permissions again after an update."
+mkdir -p ~/Library/Application\ Support/SomkobDrive
+print -r -- "$PWD" > ~/Library/Application\ Support/SomkobDrive/source
+open "/Applications/SomkobDrive.app"

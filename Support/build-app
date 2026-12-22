@@ -1,17 +1,21 @@
 #!/bin/zsh
-# Builds .build/OsmoDive.app. A stable signature keeps macOS permissions across rebuilds.
+# Builds .build/SomkobDrive.app. A stable signature keeps macOS permissions across rebuilds.
 set -e
 cd "${0:A:h}/.."
 swift build -c release
-app=".build/OsmoDive.app"
+app=".build/SomkobDrive.app"
+# This is generated output: rebuild the bundle to avoid stale signed executables after renames.
+rm -rf -- "$app"
 mkdir -p "$app"/Contents/MacOS "$app"/Contents/Resources
-cp .build/release/Dive "$app"/Contents/MacOS/Dive
+cp .build/release/SomkobDrive "$app"/Contents/MacOS/SomkobDrive
 cp Support/Info.plist "$app"/Contents/Info.plist
 # One version for Mac and Windows: the VERSION file at the top of the clone.
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(tr -d '[:space:]' < VERSION)" "$app"/Contents/Info.plist
-# A build can use its own PostHog project key. Otherwise the constant in Sources/DiveCore/Analytics.swift is used.
+# A build can use its own PostHog project key. Otherwise the constant in Sources/SomkobDriveCore/Analytics.swift is used.
 if [ -n "$OSMODIVE_POSTHOG_KEY" ]; then /usr/libexec/PlistBuddy -c "Add :OsmoDivePostHogKey string $OSMODIVE_POSTHOG_KEY" "$app"/Contents/Info.plist; fi
-cp Support/parakeet.py Support/setup-speech Support/Dive.icns "$app"/Contents/Resources/
+cp Support/parakeet.py Support/setup-speech "$app"/Contents/Resources/
+cp Support/Dive.icns "$app/Contents/Resources/SomkobDriveIcon.icns"
+ditto Support/Fonts "$app/Contents/Resources/Fonts"
 cp LICENSE Support/LICENSE.* NOTICES.md "$app"/Contents/Resources/
 codesign --force --sign "${DIVE_SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app" && echo "Built $app"

@@ -1,0 +1,12 @@
+#!/bin/zsh
+# Package the approved frog + Liquid Glass artwork into a native macOS icon.
+set -e
+cd "${0:A:h}/.."
+mkdir -p work
+icon_work="$(mktemp -d "$PWD/work/icon.XXXXXX")"
+trap 'rm -rf "$icon_work"' EXIT
+swiftc Support/IconMain.swift -parse-as-library -o "$icon_work/build-icon"
+"$icon_work/build-icon" "$icon_work/SomkobDrive.iconset" "$PWD/Support/SomkobDrive-icon.png"
+iconutil -c icns "$icon_work/SomkobDrive.iconset" -o Support/Dive.icns
+
+cp "$icon_work/SomkobDrive.iconset/icon_512x512@2x.png" Support/SomkobDrive-icon-preview.png
