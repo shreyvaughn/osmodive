@@ -11,7 +11,7 @@ struct Overlay: View {
 
     var body: some View {
         HStack(alignment: state.rows.isEmpty ? .center : .top, spacing: Space.m) {
-            Indicator(phase: state.phase, meter: meter)
+            Indicator(phase: state.phase, meter: meter, handsFreePaused: state.status.hasPrefix("Hands-free paused"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(state.shown)
                     .font(.paper(size: 14, weight: .semibold))
@@ -77,25 +77,35 @@ struct Overlay: View {
     }
 }
 
-/// The round mark on the left: sound bars while it hears you, a spinner while it works.
+/// The mark on the left: sound bars while it hears you, a spinner while it works.
 private struct Indicator: View {
     let phase: HUDState.Phase
     @ObservedObject var meter: VoiceMeter
+    let handsFreePaused: Bool
     @Environment(\.accessibilityReduceMotion) private var still
+    private let waveformHeights: [CGFloat] = [5, 8, 12, 16, 21, 16, 12, 18, 24, 15, 20, 27, 17, 22, 14, 19, 24, 14, 11, 16, 8, 5]
 
     var body: some View {
         ZStack {
-            Circle().fill(tint.opacity(0.16))
-            content
+            if phase == .handsFree {
+                content
+                    .padding(.horizontal, 10)
+                    .frame(width: 124, height: 30)
+                    .background(Color.ink.opacity(0.9), in: Capsule())
+            } else {
+                Circle().fill(tint.opacity(0.16))
+                content
+            }
         }
-        .frame(width: 30, height: 30)
+        .frame(width: phase == .handsFree ? 124 : 30, height: 30)
         .accessibilityHidden(true)
     }
 
     private var tint: Color {
         switch phase {
         case .listening, .working, .message: .ink
-        case .handsFree, .stopped: .red
+        case .handsFree: .paper
+        case .stopped: .red
         case .question: .orange
         }
     }
@@ -109,8 +119,6 @@ private struct Indicator: View {
                 }
             }
             .animation(still ? nil : .linear(duration: 0.08), value: meter.samples)
-        case .handsFree:
-            if still { Circle().fill(tint).frame(width: 10, height: 10) } else { Pulse(tint: tint) }
         case .working:
             if still { Image(systemName: "ellipsis").font(.paper(size: 13, weight: .bold)).foregroundStyle(tint) }
             else { Spinner(tint: tint) }
@@ -118,21 +126,21 @@ private struct Indicator: View {
             Image(systemName: "hand.raised.fill").font(.paper(size: 13, weight: .semibold)).foregroundStyle(tint)
         case .stopped:
             Image(systemName: "stop.fill").font(.paper(size: 11, weight: .bold)).foregroundStyle(tint)
+        case .handsFree:
+            TimelineView(.animation(minimumInterval: 0.1, paused: still || handsFreePaused)) { context in
+                let time = (still || handsFreePaused) ? 0 : context.date.timeIntervalSinceReferenceDate * 2.4
+                HStack(spacing: 1.5) {
+                    Circle().fill(.red).frame(width: 6, height: 6)
+                        .padding(.trailing, 4)
+                    ForEach(Array(waveformHeights.enumerated()), id: \.offset) { index, height in
+                        let movement = 0.55 + 0.45 * abs(sin(time + Double(index) * 0.48))
+                        Capsule().fill(tint).frame(width: 2, height: height * movement)
+                    }
+                }
+            }
         case .message:
             AppMark(size: 24)
         }
-    }
-}
-
-/// A dot that breathes. Its own view, so it starts fresh each time hands-free shows.
-private struct Pulse: View {
-    let tint: Color
-    @State private var big = false
-    var body: some View {
-        Circle().fill(tint).frame(width: 10, height: 10)
-            .scaleEffect(big ? 1.25 : 0.85)
-            .opacity(big ? 1 : 0.7)
-            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever()) { big = true } }
     }
 }
 
