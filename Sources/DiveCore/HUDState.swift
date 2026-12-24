@@ -15,9 +15,13 @@ public struct HUDState: Equatable, Sendable {
     public var rows: [Line]
     /// The short name of the talk shortcut, for the hint.
     public var talkKey: String
+    /// The type bar is open and has its own Stop. Escape closes that bar, so the overlay must not offer it for stopping.
+    public var typing: Bool
+    /// What the overlay names for stopping. A typed request can come from a remote screen, where Escape does nothing.
+    public var stopKey: String
 
-    public init(status: String, question: String? = nil, listening: Bool = false, handsFree: Bool = false, running: Bool = false, rows: [Line] = [], talkKey: String = TalkShortcut.standard.short) {
-        self.status = status; self.question = question; self.listening = listening; self.handsFree = handsFree; self.running = running; self.rows = rows; self.talkKey = talkKey
+    public init(status: String, question: String? = nil, listening: Bool = false, handsFree: Bool = false, running: Bool = false, rows: [Line] = [], talkKey: String = TalkShortcut.standard.short, typing: Bool = false, stopKey: String = "esc") {
+        self.status = status; self.question = question; self.listening = listening; self.handsFree = handsFree; self.running = running; self.rows = rows; self.talkKey = talkKey; self.typing = typing; self.stopKey = stopKey
     }
 
     /// A question always wins, since it waits for the owner. Then the open key, then work in progress.

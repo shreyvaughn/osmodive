@@ -20,6 +20,9 @@ import SwiftUI
         func hud(_ s: HUDState, meter: VoiceMeter? = nil) -> AnyView {
             AnyView(Overlay(state: s, meter: meter ?? silent).padding(.horizontal, 40).padding(.vertical, 32).frame(minWidth: 560).background(backdrop))
         }
+        func bar(_ s: TypeBarState, _ text: String = "") -> AnyView {
+            AnyView(TypeBarView(state: s, text: .constant(text)).padding(.horizontal, 40).padding(.vertical, 32).background(backdrop))
+        }
         let working = HUDState(status: "Opening Notes", running: true)
         func ai(_ choice: ModelChoice, _ c: Connections, height: CGFloat, _ fill: (PickerForm) -> Void) -> AnyView {
             let m = model { $0.ai = choice }, f = PickerForm(draft: choice, connections: c)
@@ -83,6 +86,17 @@ import SwiftUI
             ("overlay-1-listening", hud(HUDState(status: "Listening", listening: true), meter: speaking)),
             ("overlay-2-transcript", hud(HUDState(status: "open Notes and make a new note called groceries", listening: true), meter: speaking)),
             ("overlay-3-working", hud(working)),
+            ("overlay-3b-working-type-bar-open", hud(HUDState(status: "Opening Notes", running: true, typing: true))),
+            ("overlay-3c-working-typed", hud(HUDState(status: "Opening Notes", running: true, stopKey: TypeBar.shortcut.short))),
+            ("bar-1-empty", bar(TypeBarState())),
+            ("bar-2-typed", bar(TypeBarState(), "open Notes and make a note called groceries")),
+            ("bar-3-long", bar(TypeBarState(), "find the last email from Sam about the garden plan, copy the three dates in it, then make a calendar event for each one called Garden visit, set a reminder one day before every visit, and add the address of the garden to each event so it shows on the map, then open the first one")),
+            ("bar-4-running", bar(TypeBarState(running: true))),
+            ("bar-5-question", bar(TypeBarState(question: true, running: true))),
+            ("bar-6-answer", bar(TypeBarState(asked: true))),
+            ("bar-6b-answer-typed", bar(TypeBarState(asked: true), "the one from work")),
+            ("overlay-6d-asked", hud(HUDState(status: "Which Sam: Sam Lee or Sam Ortiz?", typing: true))),
+            ("window-home-type-shortcut-taken", window(model { $0.typeKey = nil }, .home)),
             ("overlay-4-together", hud(HUDState(status: "search Wikipedia for Saturn", running: true, rows: [.init(id: 1, text: "open Notes: Typing the title"), .init(id: 2, text: "search Wikipedia for Saturn: Reading the page")]))),
             ("overlay-5-question", hud(HUDState(status: "Send this email to Sam now?", question: "Send this email to Sam now?", running: true))),
             ("overlay-6-done", hud(HUDState(status: "Done. The note is called groceries."))),
