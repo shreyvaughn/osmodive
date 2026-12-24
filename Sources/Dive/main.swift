@@ -16,7 +16,7 @@ struct Pill: View {
 extension HUDState {
     @MainActor init(_ engine: Engine) {
         self.init(status: engine.status, question: engine.question, listening: engine.listening, handsFree: engine.handsFree,
-                  running: engine.running, rows: engine.rows.map { HUDState.Line(id: $0.id, text: $0.text) }, talkKey: engine.talkKey.shortcut.short)
+                  running: engine.running, rows: engine.rows.map { HUDState.Line(id: $0.id, text: $0.text) }, talkKey: engine.talkKey.shortcut.short, typing: engine.typing, stopKey: engine.byTyping ? engine.typeKey ?? "menu bar" : "esc")
     }
 }
 
@@ -33,6 +33,7 @@ extension HUDState {
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private var engine: Engine!
     private var panel: NSPanel!
+    private var bar: TypeBar!
     private var item: NSStatusItem!
     private let modes = [NSMenuItem(title: "Never ask", action: #selector(setMode), keyEquivalent: ""), NSMenuItem(title: "Ask before risky steps", action: #selector(setMode), keyEquivalent: "")]
     private var watch: [Any] = []
@@ -55,27 +56,30 @@ extension HUDState {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         engine.objectWillChange.receive(on: RunLoop.main).sink { [weak self] in self?.place() }.store(in: &bag)
 
+        bar = TypeBar(engine: engine) { [weak self] in self?.panel.isVisible == true ? self?.panel.frame : nil }
+        // The new width can arrive after the change that caused it, and the overlay stays centred.
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel).sink { [weak self] _ in self?.place() }.store(in: &bag)
         home = makeHomeWindow(HomeWindow(engine: engine))
         if !home.setFrameUsingName("OsmoDive") { home.center() }
         home.setFrameAutosaveName("OsmoDive")
         // Menu bar only: the Dock icon leaves with the window. A minimized window is not closed and keeps it.
         NotificationCenter.default.publisher(for: NSWindow.willCloseNotification, object: home)
             .sink { _ in MainActor.assumeIsolated { showDockIcon(windowOpen: false) } }.store(in: &bag)
-        let bar = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
+        let menus = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
         appMenu.addItem(withTitle: "Settings…", action: #selector(showHome), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(withTitle: "Quit OsmoDive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
-        bar.addItem(appItem)
+        menus.addItem(appItem)
         // Without this menu, paste does not work in the key and address fields.
         let editItem = NSMenuItem(), edit = NSMenu(title: "Edit")
         for (name, action, key) in [("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")] {
             edit.addItem(withTitle: name, action: action, keyEquivalent: key)
         }
         editItem.submenu = edit
-        bar.addItem(editItem)
-        NSApp.mainMenu = bar
+        menus.addItem(editItem)
+        NSApp.mainMenu = menus
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         refreshIcon()
@@ -89,6 +93,10 @@ extension HUDState {
         }.store(in: &bag)
         menu.addItem(Self.header("Any click or key press stops it", symbol: "stop.circle"))
         menu.addItem(.separator())
+        // Shown beside the item only. The shortcut itself is the TypeBar's.
+        let type = NSMenuItem(title: "Type a Request…", action: #selector(typeRequest), keyEquivalent: engine.typeKey == nil ? "" : " ")
+        type.keyEquivalentModifierMask = [.control, .shift]
+        type.target = self; type.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: nil); menu.addItem(type)
         hands.target = self; hands.image = NSImage(systemSymbolName: "mic", accessibilityDescription: nil); menu.addItem(hands)
         name.target = self; name.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: nil); menu.addItem(name)
         engine.$nameOnly.sink { [name] on in name.state = on ? .on : .off }.store(in: &bag)
@@ -188,6 +196,8 @@ extension HUDState {
         }
         asked = engine.question
         panel.ignoresMouseEvents = engine.question == nil
+        // Last, so the type bar sees where the overlay is now.
+        defer { bar.place() }
         guard engine.visible else { return panel.orderOut(nil) }
         panel.layoutIfNeeded()
         let area = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
@@ -200,6 +210,7 @@ extension HUDState {
         if VoiceChoice.saved.provider != .local, !engine.handsFree { return VoiceLink.shared.toggle(engine) }
         engine.setHandsFree(!engine.handsFree)
     }
+    @objc private func typeRequest() { bar.toggle() }
     @objc private func toggleName() { engine.nameOnly.toggle() }
     @objc private func setMode(_ m: NSMenuItem) { engine.asks = m.tag == 1 }
     @objc private func settings() { openAccessibilitySettings() }

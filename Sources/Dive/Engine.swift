@@ -56,6 +56,8 @@ private final class NoBrain: Brain {
         /// Until it is clear whether the words change a running request, the others hold still.
         var deciding: ContinuousClock.Instant?
         var ended = false, failed = false
+        /// The last thing it said, when that needs an answer.
+        var ask: String?
         /// A connected voice model wrote the request. These are the owner's own words, as its provider wrote them down: only they count as said.
         var owner: String?
         /// What a voice request typed, shown in its questions such as "Send?".
@@ -438,6 +440,7 @@ private final class NoBrain: Brain {
 
     /// New words begin. If the last request never ended cleanly, its parts stop. A stop was for those words only.
     private func fresh() {
+        byTyping = false
         dropLive()
         _ = said.begin(); parts = []
     }
@@ -679,9 +682,51 @@ private final class NoBrain: Brain {
         halt()
     }
 
+    // MARK: typed requests (TypeBar)
+
+    /// The type bar is open and has the keyboard, so no step may click or press keys: they would land in the bar.
+    @Published private(set) var typing = false
+    /// The shortcut that opens the type bar, or nil when another app has it.
+    @Published var typeKey: String?
+
+    /// Waits for the step that holds the hands to let go, however long it takes, so none of its keys or clicks land in
+    /// the bar. No new step takes them meanwhile (`still`). A step waiting on a question posts nothing until it is answered.
+    func startTyping() async {
+        typing = true
+        if askedAt.duration(to: .now) > .seconds(600) { asked = nil }
+        // The question may have faded. It shows for as long as the bar is open.
+        if let asked, !running, question == nil { finish(asked) }
+        while typing, hands != nil, question == nil { try? await sleepMS(16) }
+    }
+    /// The bar shows and has the keyboard. Only now does a step that holds the hands wait, so it never waits on the
+    /// bar while `startTyping` waits on it.
+    @Published private(set) var barOpen = false
+    func barShown() { if typing { barOpen = true } }
+    func stopTyping() {
+        typing = false; barOpen = false
+        // What stayed up for the open bar fades now.
+        if visible, !running, status == asked { finish(status) }
+    }
+    /// The question the last request ended with. The AI reads the next request as the answer, so it stays until then, ten minutes at most.
+    @Published private(set) var asked: String?
+    private var askedAt = ContinuousClock.now
+    /// The last request was typed, not spoken.
+    private(set) var byTyping = false
+
+    /// What the owner typed goes the way of a hold-to-talk request, with the same checks and questions.
+    func typed(_ text: String) {
+        stopTyping()
+        fresh()
+        speaker.stop()
+        if question == nil, !running { stepAside(); begin() }
+        // Nobody says "y", but people type it.
+        handle(question != nil && text.lowercased() == "y" ? "yes" : text, from: .now, typed: true)
+    }
+
     /// The owner ends everything that runs.
-    private func halt() {
+    func halt() {
         for j in jobs { j.mark.stopped = true; Self.$current.withValue(j) { log() } }
+        asked = nil
         stop(); finish("Stopped")
     }
 
@@ -727,7 +772,7 @@ private final class NoBrain: Brain {
         stop()
         fast.stop(); spare.stop(); strong.stop(); extra?.stop(); extra = nil
         ahead = Ahead(id: ahead.id + 1)
-        talk = []; trail = []
+        talk = []; trail = []; asked = nil
         (fast, spare, strong) = new
         ai = choice; aiProblem = nil
         fast.warm()
@@ -797,13 +842,16 @@ private final class NoBrain: Brain {
     }
 
     /// `voice`: a connected voice model asked for it. Such a request is never split into parts and never ends the owner's own talk.
-    func handle(_ text: String, from release: ContinuousClock.Instant? = nil, queued: Bool = false, voice: Bool = false) {
+    func handle(_ text: String, from release: ContinuousClock.Instant? = nil, queued: Bool = false, voice: Bool = false, typed: Bool = false) {
+        // A spoken yes does not change who asked for the request.
+        if !queued, typed || question == nil { byTyping = typed }
         // A queued request starts by itself. The owner may be saying something else at that moment.
         if !queued { if let release { released = release }; heardAt = .now }
         if question != nil {
             let yes = OpenTalk.approves(text)
             return reply(yes)
         }
+        asked = nil
         if !queued, !voice, closeLive(text) { return }
         let named = OpenTalk.direct(text), text = named ?? text
         if running, OpenTalk.kind(text) == .stop { return halt() }
@@ -889,6 +937,7 @@ private final class NoBrain: Brain {
         // The next request may depend on the one that failed, such as "send it" after a missed chat.
         if failure != nil { waiting.removeAll { OpenTalk.follows($0) } }
         let last = j.mark.said && failure == nil
+        if last, j.owner == nil, let ask = j.ask, j.line == ask { asked = ask; askedAt = .now }
         onEnded?(j.id, failure ?? j.line, failure != nil)
         finish(failure ?? j.line, long: last)
         next()
@@ -913,6 +962,7 @@ private final class NoBrain: Brain {
 
     /// Nothing is clicked or typed while the owner talks, or until it is clear what the new words change.
     private var still: Bool {
+        if typing { return true }
         // A part instant mode started goes on while the owner says the rest, until a correction is heard.
         if let acts = said.acts(job.live) { if !acts { return true } } else if listening && question == nil || quietUntil > .now { return true }
         return jobs.contains { $0 !== job && ($0.deciding ?? .now) > .now }
@@ -1415,6 +1465,7 @@ private final class NoBrain: Brain {
                 case .note(let words): history.append("note: \(Prompt.quote(words, 600))")
                 case .say(let words):
                     show(words); mark.said = true
+                    job.ask = TypeBarState.asks(words) ? words : nil
                     if speaker.settings.when.speaks(handsFree: handsFree) { speaker.say(words, language: language.id) }
                 default:
                     // Opening something does not use the control list, so a change of app must not skip it.
@@ -1695,7 +1746,11 @@ private final class NoBrain: Brain {
             let repeated = Step.retypes(step, into: focus, searched: searched(in: front.bundle))
             if repeated { try same(front); try Input.key(["cmd", "a"]); try await sleepMS(30) }
             else if trail.last?.hasPrefix("typed") != true, await screen.oldSearch(front.pid) { try same(front); try Input.key(["cmd", "a"]); try await sleepMS(30) }
-            try await Input.type(text, to: jobs.count > 1 ? front.pid : nil) { try Task.checkCancellation(); try self.same(front) }
+            try await Input.type(text, to: jobs.count > 1 ? front.pid : nil) {
+                // A question answered by voice lets this step go on while the bar is open. Its keys wait for the bar.
+                while self.barOpen { try await sleepMS(16) }
+                try Task.checkCancellation(); try self.same(front)
+            }
             return "typed \(text.count) characters"
         case .key(let keys):
             let focus = await screen.focus(front.pid)
@@ -1880,6 +1935,7 @@ private final class NoBrain: Brain {
         // A waiting question must stay readable until it is answered.
         if question != nil { return }
         hide?.cancel(); status = text; visible = true
+        if typing, text == asked { return }
         hide = Task { [weak self] in try? await sleepMS(long ? 9000 : 2500); if !Task.isCancelled {
             // While work goes on or the microphone is on, the pill stays up to show it.
             if self?.listening == true { return }

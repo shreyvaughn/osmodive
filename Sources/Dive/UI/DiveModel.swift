@@ -19,6 +19,8 @@ import SwiftUI
     var speechSetup: SpeechSetup { get }
     /// The shortcut the owner holds to talk.
     var talkKey: TalkKey { get }
+    /// The shortcut that opens the type bar, or nil when another app has it.
+    var typeKey: String? { get }
     /// The Parakeet model is on disk.
     var speechInstalled: Bool { get }
     /// The Parakeet helper answered.
@@ -67,6 +69,7 @@ extension Engine: DiveModel {
 /// Fixed values for the pictures made by --render-ui.
 @MainActor final class PreviewModel: DiveModel {
     let talkKey = TalkKey()
+    @Published var typeKey: String? = TypeBar.shortcut.short
     @Published var handsFree = false
     @Published var nameOnly = false
     @Published var asks = true
