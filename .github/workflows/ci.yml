@@ -16,8 +16,11 @@ jobs:
   mac:
     name: macOS (Swift build and tests)
     runs-on: macos-26
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Policy sync check
+        run: python3 scripts/gen_policy.py --check
       - name: Swift version
         run: swift --version
       - name: Build
@@ -35,6 +38,9 @@ jobs:
         working-directory: windows
     steps:
       - uses: actions/checkout@v4
+      - name: Policy sync check
+        working-directory: .
+        run: python3 scripts/gen_policy.py --check
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: windows/global.json

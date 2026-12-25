@@ -105,13 +105,16 @@ public static class Analytics
         switch (rule.Kind)
         {
             case Kind.Int:
+            {
+                int max = key == "steps" ? 10_000 : int.MaxValue;
                 return value switch
                 {
-                    int i => i,
-                    long l => (long)Math.Clamp(l, int.MinValue, int.MaxValue),
-                    double d when double.IsFinite(d) => (long)d,
+                    int i => Math.Clamp(i, 0, max),
+                    long l => Math.Clamp(l, 0L, max),
+                    double d when double.IsFinite(d) => (long)Math.Clamp(d, 0d, max),
                     _ => null,
                 };
+            }
             case Kind.Bool: return value as bool?;
             case Kind.OneOf: return value is string s && rule.Values!.Contains(s) ? s : null;
             case Kind.Token:

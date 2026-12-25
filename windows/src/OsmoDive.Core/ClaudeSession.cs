@@ -503,9 +503,27 @@ public sealed class Tail
     private readonly Queue<string> lines = new();
     public const int Most = 10;
 
+    private static readonly System.Text.RegularExpressions.Regex SecretToken = new(
+        @"(?i)\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|AIza[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]+)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex SecretBearer = new(
+        @"(?i)\b(bearer|authorization)\s*[:=]?\s*\S+(?:\s+\S+)?",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex SecretPair = new(
+        @"(?i)\b([A-Z0-9_]*(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET|PASSWORD|PRIVATE_KEY))\s*[:=]\s*\S+",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Redacts common API keys, bearer tokens, and secret env assignments from stderr lines.</summary>
+    public static string Redact(string line)
+    {
+        var s = SecretPair.Replace(line, "$1=[REDACTED]");
+        s = SecretBearer.Replace(s, "$1 [REDACTED]");
+        return SecretToken.Replace(s, "[REDACTED]");
+    }
+
     public void Add(string line)
     {
-        var t = line.Trim();
+        var t = Redact(line.Trim());
         if (t.Length == 0) return;
         lock (gate)
         {

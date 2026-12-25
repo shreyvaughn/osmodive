@@ -146,6 +146,7 @@ public static class UpdateStage
     {
         if (!asset.Url.StartsWith(Updates.Downloads, StringComparison.Ordinal)) throw new InvalidOperationException("The download is not from the OsmoDive releases.");
         if (asset.Size <= 0) throw new InvalidOperationException("The release lists no size for the download.");
+        if (Release.Sha256(asset) is not { } want) throw new InvalidDataException("The release lists no SHA-256 checksum for the download.");
         Directory.CreateDirectory(folder);
         var zip = Path.Combine(folder, Path.GetFileName(asset.Name));
         var staging = Path.Combine(folder, "staging");
@@ -173,14 +174,12 @@ public static class UpdateStage
                 }
                 if (total != asset.Size) throw new InvalidDataException($"The download is {total} bytes, the release says {asset.Size}.");
             }
-            if (Release.Sha256(asset) is { } want)
             {
                 await using var read = File.OpenRead(zip);
                 var got = Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(read, cancel).ConfigureAwait(false));
                 if (got != want) throw new InvalidDataException("The download does not match the checksum of the release.");
             }
-            // ExtractToDirectory refuses entries that would land outside the staging folder.
-            System.IO.Compression.ZipFile.ExtractToDirectory(zip, staging);
+            ExtractBounded(zip, staging, cancel);
             if (!File.Exists(Path.Combine(staging, Exe))) throw new InvalidDataException($"The zip has no {Exe} at its top.");
             return staging;
         }
@@ -192,6 +191,47 @@ public static class UpdateStage
         finally
         {
             try { if (File.Exists(zip)) File.Delete(zip); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    internal const int MaxEntries = 2_000;
+    internal const long MaxUncompressedBytes = 512L * 1024 * 1024;
+    internal const int MaxCompressionRatio = 100;
+
+    private static void ExtractBounded(string zipPath, string staging, CancellationToken cancel)
+    {
+        Directory.CreateDirectory(staging);
+        var stagingFull = Path.GetFullPath(staging).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        using var archive = System.IO.Compression.ZipFile.OpenRead(zipPath);
+        if (archive.Entries.Count > MaxEntries) throw new InvalidDataException($"The zip has too many entries ({archive.Entries.Count}).");
+        long totalOut = 0;
+        var buffer = new byte[81920];
+        foreach (var entry in archive.Entries)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var target = Path.GetFullPath(Path.Combine(staging, entry.FullName));
+            if (!target.StartsWith(stagingFull, StringComparison.Ordinal))
+                throw new IOException("Extracting Zip entry would have resulted in a file outside the specified destination directory.");
+            if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+            {
+                Directory.CreateDirectory(target);
+                continue;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            long entryOut = 0;
+            using var src = entry.Open();
+            using var dst = File.Create(target);
+            int n;
+            while ((n = src.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                entryOut += n;
+                totalOut += n;
+                if (totalOut > MaxUncompressedBytes)
+                    throw new InvalidDataException("The zip unpacks beyond the maximum allowed size.");
+                if (entryOut >= 1024 * 1024 && entry.CompressedLength > 0 && entryOut / Math.Max(1L, entry.CompressedLength) > MaxCompressionRatio)
+                    throw new InvalidDataException("The zip entry compression ratio exceeds the safety limit.");
+                dst.Write(buffer, 0, n);
+            }
         }
     }
 

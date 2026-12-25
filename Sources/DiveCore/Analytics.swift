@@ -89,8 +89,13 @@ public enum Analytics {
         switch rule {
         case .int:
             if value is Bool { return nil }
-            if let i = value as? Int { return i }
-            if let d = value as? Double, d.isFinite { return Int(d) }
+            let upper = key == "steps" ? 10_000 : Int.max
+            if let i = value as? Int { return min(max(i, 0), upper) }
+            if let d = value as? Double, d.isFinite {
+                if d <= 0 { return 0 }
+                if d >= Double(upper) { return upper }
+                return Int(d)
+            }
             return nil
         case .bool: return value as? Bool
         case .oneOf(let set): return (value as? String).flatMap { set.contains($0) ? $0 : nil }

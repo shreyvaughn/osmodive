@@ -80,11 +80,14 @@ public static class AudioMath
             {
                 var k = whole - reach + t;
                 if (k < 0 || k >= input.Count) continue;
-                sum += input[(int)k] * w[t];
+                var sample = input[(int)k];
+                if (!float.IsFinite(sample)) sample = 0f;
+                sum += sample * w[t];
                 weight += w[t];
             }
             // Normalising by the taps used keeps the level right at the start and end, where the filter is cut short.
-            output[i] = weight > 1e-9 ? (float)(sum / weight) : 0f;
+            var value = weight > 1e-9 ? (float)(sum / weight) : 0f;
+            output[i] = float.IsFinite(value) ? value : 0f;
         }
         return output;
     }
@@ -116,7 +119,11 @@ public static class AudioMath
         int from = rate * ClickMs / 1000, to = keyUp - rate * ReleaseClickMs / 1000;
         if (rate <= 0 || to <= from) { from = 0; to = keyUp; }
         float peak = 0;
-        for (int i = from; i < to; i++) peak = Math.Max(peak, Math.Abs(mono[i]));
+        for (int i = from; i < to; i++)
+        {
+            var s = mono[i];
+            if (float.IsFinite(s)) peak = Math.Max(peak, Math.Abs(s));
+        }
         return peak;
     }
 
@@ -127,12 +134,13 @@ public static class AudioMath
     /// </summary>
     public static bool TailQuiet(IReadOnlyList<float> mono, int rate, float peak)
     {
+        if (!float.IsFinite(peak)) return false;
         if (peak < 0.01f) return true;
         var window = rate * QuietWindowMs / 1000;
         if (rate <= 0 || mono.Count < window) return false;
         var limit = Math.Max(0.003f, peak * QuietShare);
         for (int i = mono.Count - window; i < mono.Count; i++)
-            if (Math.Abs(mono[i]) > limit) return false;
+            if (!float.IsFinite(mono[i]) || Math.Abs(mono[i]) > limit) return false;
         return true;
     }
 }

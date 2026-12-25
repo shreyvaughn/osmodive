@@ -23,41 +23,99 @@ public static class Safety
 {
     private const RegexOptions O = RegexOptions.CultureInvariant;
 
-    private static readonly Regex Risky = new(@"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all)\b", O);
+    private static readonly Regex Risky = new(PolicySpec.RiskyEnPattern, O);
 
-    // Mac original: the first line below (rm -rf, sudo, mkfs, dd, fork bomb, curl or wget piped to a shell, the Mac disk tools).
-    // The second line adds PowerShell and cmd patterns for Windows.
-    private static readonly Regex Shell = new(
-        @"(?i)(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|curl[^|]*\|\s*(ba|z)?sh|wget[^|]*\|\s*(ba|z)?sh|\bdiskutil\s+erase|csrutil\s+disable" +
-        @"|\biex\b|invoke-expression|(invoke-webrequest|iwr)[^|]*\|\s*iex|remove-item\b[^\n]*-recurse|\brd\s+/s|\brmdir\s+/s|\bdel\s+(/[a-z]\s+)*/[sq]\b|\bformat\s+[a-z]:|\breg\s+delete|set-executionpolicy|\bbcdedit|\bvssadmin\s+delete|\bcipher\s+/w" +
-        @"|\b(ri|rm|del|erase|rmdir|rd|remove-item)\s[^\n]*\s-r(ecurse)?\b|\bicm\b|invoke-command|scriptblock\]?::create|start-process\b[^\n]*-verb\s+runas" +
-        @"|\bdiskpart\b|\bmshta\b|-encodedcommand\b|\s-enc?\s|downloadstring|frombase64string|\bcertutil\b[^\n]*-urlcache|\bbitsadmin\b" +
-        // Disks, accounts, scheduled tasks, ownership, the registry and loading code into system hosts.
-        @"|\bformat-volume\b|\bclear-disk\b|\bremove-partition\b|\bshutdown(\.exe)?\b[^\n]*\s[/-][srpf]\b|\bnet(\.exe)?\s+(user|localgroup)\b|\bschtasks(\.exe)?\b[^\n]*[/-]create\b" +
-        @"|\bwmic\b|\btakeown\b|\bicacls\b|\breg(\.exe)?\s+(add|import|load|restore)\b|\brundll32\b|\bregsvr32\b)", O);
+    private static readonly Regex RiskyAbroad = new(BuildWordPattern(PolicySpec.RiskyAbroad), O);
 
-    private static readonly Regex Runs = new(@"(?i)\b(run|execute|debug|paste|play|start|launch|continue)\b", O);
+    private static readonly Regex Shell = new(PolicySpec.ShellWindowsPattern, O);
 
-    // Mac original: bundle IDs (com.apple.dt., iterm, raycast, xcode, automator, shortcuts, keyboardmaestro...). Windows matches executable names.
-    /// <summary>Apps where typed or pasted text can run as code. Matched broadly: a wrong match only costs a question.</summary>
-    private static readonly Regex CodeApps = new(
-        @"(?i)(windowsterminal|\bwt\.exe|cmd\.exe|powershell|pwsh|\bwsl|bash|conhost|mintty|wezterm|alacritty|hyper|tabby|warp|kitty|ghostty|" +
-        @"\bpythonw?\b|\bpy\.exe|\bnode\.exe|\bssh\.exe|diskpart|cscript|wscript|mshta|\bruby|\birb\b|perl|\bphp|sqlcmd|\bpsql|\bmysql|" +
-        @"\bcode\b|vscode|vscodium|cursor|windsurf|devenv|rider|idea|pycharm|webstorm|sublime_text|notepad\+\+|\bzed\b|" +
-        @"claude|chatgpt|codex|autohotkey|powertoys|powerautomate|pad\.console|taskscheduler|taskschd|regedit|\bmmc\b|jupyter|rstudio|docker|" +
-        // Start and Windows search: typed words plus Return run a program, like the Run box.
-        @"searchhost|searchapp|searchui|startmenuexperiencehost)", O);
+    private static readonly Regex Runs = new(PolicySpec.RunsEnPattern, O);
+
+    private static readonly Regex RunsAbroad = new(BuildWordPattern(PolicySpec.RunsAbroad), O);
+
+    private static readonly Regex SecretField = new(BuildWordPattern(PolicySpec.SecretFieldLabels), O);
+
+    private static readonly Regex CodeApps = new(PolicySpec.CodeAppsWindowsPattern, O);
 
     private static readonly Regex GuardedApps = new(
         @"(?i)\b(terminal|command prompt|powershell|windows powershell|cmd|registry editor|task scheduler|settings|credential manager|disk management|computer management|group policy|local group policy|services|warp|wezterm|alacritty|hyper|mintty|console|script editor|autohotkey)", O);
 
-    private static readonly Regex PasswordApps = new(@"(?i)(1password|agilebits|bitwarden|keepassxc|keepass|dashlane|lastpass|enpass|nordpass|proton ?pass|roboform|keeper|credential manager|credentialuibroker)", O);
+    private static readonly Regex PasswordApps = new("(?i)(" + string.Join("|", PolicySpec.SecretApps.Select(Regex.Escape)) + ")", O);
 
-    /// <summary>Apps that hold passwords. A picture of one is never taken.</summary>
+    /// <summary>Folds case and combining diacritics so accented buttons match policy terms (mirroring Swift Words.fold).</summary>
+    internal static string Fold(string s)
+    {
+        var decomposed = s.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                sb.Append(ch == '’' ? '\'' : char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
+    }
+
+    private static string BuildWordPattern(IEnumerable<string> entries)
+    {
+        var parts = entries.Select(entry =>
+        {
+            var stem = entry.EndsWith('*');
+            var word = Fold(stem ? entry[..^1] : entry);
+            var escaped = Regex.Escape(word).Replace("\\ ", "\\s+");
+            return stem ? escaped + "\\w*" : escaped;
+        });
+        return @"(?<!\w)(?:" + string.Join("|", parts) + @")(?!\w)";
+    }
+
+    internal static bool IsRisky(string label) => Risky.IsMatch(label) || RiskyAbroad.IsMatch(Fold(label));
+    internal static bool IsRuns(string label) => Runs.IsMatch(label) || RunsAbroad.IsMatch(Fold(label));
+
+    /// <summary>Apps that hold passwords or 2FA secrets. A picture of one is never taken.</summary>
     public static bool IsPasswordApp(string nameOrExe) => PasswordApps.IsMatch(nameOrExe);
 
-    /// <summary>Typed text reaches a shell in these apps, so every entry is shown and asked.</summary>
+    /// <summary>Typed text reaches a shell or code surface in these apps, so every entry is shown and asked.</summary>
     public static bool RunsCode(string bundle) => bundle.Length == 0 || CodeApps.IsMatch(bundle);
+
+    /// <summary>True if target is a password role or a text field whose label indicates a secret or credential.</summary>
+    public static bool IsSensitiveField(Target? target) =>
+        target is not null && (target.Role == "password" || (target.IsField && SecretField.IsMatch(Fold(target.Label))));
+
+    private static bool HasHidden(string text) => text.EnumerateRunes().Any(Hidden);
+
+    /// <summary>Letters from more than one script (e.g., Latin + Cyrillic homoglyph spoof).</summary>
+    internal static bool MixedScripts(string s)
+    {
+        var seen = new HashSet<int>();
+        foreach (var r in s.EnumerateRunes())
+        {
+            if (!Rune.IsLetter(r)) continue;
+            var v = r.Value;
+            seen.Add(v switch
+            {
+                (>= 0x41 and <= 0x5A) or (>= 0x61 and <= 0x7A) or (>= 0xC0 and <= 0x24F) => 0,
+                >= 0x370 and <= 0x3FF => 1,
+                >= 0x400 and <= 0x52F => 2,
+                _ => 3,
+            });
+        }
+        return seen.Count > 1;
+    }
+
+    /// <summary>Normalizes text before shell inspection: NFKC fold, strip hidden/format chars, collapse IFS/quotes/carets.</summary>
+    internal static string NormalizeForShell(string text)
+    {
+        var nfkc = text.Normalize(NormalizationForm.FormKC);
+        var sb = new StringBuilder(nfkc.Length);
+        foreach (var r in nfkc.EnumerateRunes())
+        {
+            if (r.Value is '\r' or '\n') { sb.Append(' '); continue; }
+            if (Hidden(r)) continue;
+            sb.Append(r.ToString());
+        }
+        var plain = Regex.Replace(sb.ToString(), @"\$\{?IFS\}?", " ", O);
+        plain = Regex.Replace(plain, @"[\\'""`]", "", O);
+        return plain.Replace("^", ""); // cmd escapes such as r^m^d^i^r
+    }
 
     /// <summary>Characters that a question cannot show truthfully: line breaks, controls, invisible and text-direction marks.</summary>
     private static bool Hidden(Rune c) => Rune.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator
@@ -122,6 +180,18 @@ public static class Safety
     /// <summary>A web address can carry text off this PC, so words the owner did not say are shown first.</summary>
     public static Verdict CheckWeb(string site, string query, string request)
     {
+        if (HasHidden(site) || MixedScripts(site))
+            return new Verdict.Deny("That web address contains unsafe characters.");
+        var schemeMatch = Regex.Match(site, @"^\s*([a-zA-Z][a-zA-Z0-9+.\-]*):", O);
+        if (schemeMatch.Success)
+        {
+            var scheme = schemeMatch.Groups[1].Value.ToLowerInvariant();
+            if (!PolicySpec.AllowedWebSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase))
+                return new Verdict.Deny("That web address scheme is not allowed.");
+            if (!Uri.TryCreate(site.Trim(), UriKind.Absolute, out var parsed) || string.IsNullOrEmpty(parsed.Host))
+                return new Verdict.Deny("That web address is invalid.");
+            site = parsed.Host;
+        }
         var said = new HashSet<string>(Core.Text.Split(Router.Key(request.ToLowerInvariant().Replace(" dot ", ".")), ' '));
         bool named;
         if (site.Contains('.'))
@@ -167,14 +237,14 @@ public static class Safety
             {
                 if (target is null) return new Verdict.Deny("That control is gone.");
                 if (target.Label.Length == 0) return new Verdict.Confirm($"Click a {target.Role} with no name?");
-                var ask = Risky.IsMatch(target.Label) || (RunsCode(bundle) && Runs.IsMatch(target.Label));
+                var ask = IsRisky(target.Label) || (RunsCode(bundle) && IsRuns(target.Label));
                 return ask ? new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(target.Label, 60))}”?") : new Verdict.Allow();
             }
             case Step.Point p:
             {
                 // The AI chose the name from a picture, so what Windows knows about that place counts as well.
                 var names = new[] { p.Name, target?.Label ?? "" };
-                if (names.Any(n => Risky.IsMatch(n) || (RunsCode(bundle) && Runs.IsMatch(n)))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”?");
+                if (names.Any(n => IsRisky(n) || (RunsCode(bundle) && IsRuns(n)))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”?");
                 // A real name that shares no word with the AI's name belongs to something around the place.
                 var words = new HashSet<string>(Core.Text.Split(Router.Key(p.Name), ' '));
                 if (!words.Overlaps(Core.Text.Split(Router.Key(target?.Label ?? ""), ' '))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”? Only the AI can name it, from the picture.");
@@ -182,15 +252,12 @@ public static class Safety
             }
             case Step.Type t:
             {
-                if ((target ?? focus)?.Role == "password") return new Verdict.Deny("I never type into password fields.");
-                var plain = Regex.Replace(t.Text, @"\$\{?IFS\}?", " ", O);
-                plain = Regex.Replace(plain, @"[\\'""`]", "", O);
-                plain = plain.Replace("^", ""); // cmd escapes such as r^m^d^i^r
-                if (Shell.IsMatch(plain)) return new Verdict.Deny("That text is a dangerous shell command.");
+                if (IsSensitiveField(target ?? focus)) return new Verdict.Deny("I never type into password fields.");
+                if (Shell.IsMatch(NormalizeForShell(t.Text))) return new Verdict.Deny("That text is a dangerous shell command.");
                 if (RunsCode(bundle))
                 {
                     if (Core.Text.Count(t.Text) > 300) return new Verdict.Deny("That is too much text to check for this app.");
-                    if (t.Text.EnumerateRunes().Any(Hidden)) return new Verdict.Deny("I only type one plain line at a time in this app.");
+                    if (HasHidden(t.Text)) return new Verdict.Deny("I only type one plain line at a time in this app.");
                     return new Verdict.Confirm($"Type this here? {t.Text}");
                 }
                 // A tab moves focus to the next control, so it counts like a line break.

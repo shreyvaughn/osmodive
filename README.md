@@ -272,14 +272,14 @@ Code, log and settings names still say "Dive", the first name of this project.
 
 **Can it use a local model?** Yes, through Ollama or LM Studio. This path is built but not tested yet. Speech becomes text on your Mac. The names and text it reads still go to the AI you choose.
 
-**Does it work on Windows?** An early Windows version is in [`windows/`](windows/). It has not been tested on a real Windows PC yet.
+**Does it work on Windows?** An early Windows version is in [`windows/`](windows/). It is built and exercised in CI on `windows-latest` via `OsmoDive.WindowsCheck`, though it still gets less real-world tuning than the Mac app.
 
 **Is it safe to let it click for me?** It is an early version and it makes mistakes. Keep "Ask before risky steps" on. Any click or key press by you stops it.
 
 ## Windows (early, experimental)
-OsmoDive is a Mac app first. The Mac version is the one we tune and test. A Windows version is being built in [`windows/`](windows/) as an addition. It has not been tested on a real Windows PC yet.
+OsmoDive is a Mac app first. The Mac version is the one we tune most closely. A Windows version lives in [`windows/`](windows/) and is smoke- and functionally tested on `windows-latest` in CI via `OsmoDive.WindowsCheck`.
 
-- **What it has:** hold Right Ctrl to talk, or type a request. It reads control names through Windows UI Automation and clicks, types and scrolls for you with your Claude plan. Speech runs on your PC with a local Whisper model.
+- **What it has:** hold Right Ctrl to talk, or type a request. It reads control names through Windows UI Automation and clicks, types and scrolls for you with your Claude plan. Speech runs locally on your PC with NVIDIA Parakeet (`sherpa-onnx`, default, about 482 MB); Whisper is optional.
 - **What it lacks for now:** hands-free, "Look at pictures", windows by place, eye tracking, a ChatGPT plan, local models, API keys and connected voice models.
 - **What you need:** Windows 10 (2004) or later, or Windows 11, on x64 or ARM64. The .NET 10 Desktop Runtime. [Claude Code](https://code.claude.com) for Windows, signed in.
 - **Updates:** download the zip for your PC from the [releases page](https://github.com/shreyvaughn/osmodive/releases). From then on, Update in the tray menu or settings installs each new version.

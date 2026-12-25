@@ -117,14 +117,18 @@ public class UpdateTests
     public async Task RefusesABadDownload()
     {
         var good = Zip("OsmoDive.exe");
+        var goodSha = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(good));
         var folder = Temp();
-        // Wrong size, wrong checksum, no OsmoDive.exe at the top, and a download from elsewhere.
-        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good) with { Size = good.Length + 1 }, folder, new Serve(good)));
-        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good) with { Size = good.Length - 1 }, folder, new Serve(good, good.Length - 1)));
+        // Wrong size, missing checksum, malformed checksum, wrong checksum, no OsmoDive.exe at the top, and a download from elsewhere.
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good, goodSha) with { Size = good.Length + 1 }, folder, new Serve(good)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good, goodSha) with { Size = good.Length - 1 }, folder, new Serve(good, good.Length - 1)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good, null), folder, new Serve(good)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good, "md5:d41d8cd98f00b204e9800998ecf8427e"), folder, new Serve(good)));
         await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(good, "sha256:" + new string('0', 64)), folder, new Serve(good)));
         var nested = Zip("OsmoDive/OsmoDive.exe");
-        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(nested), folder, new Serve(nested)));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateStage.StageAsync(Asset(good) with { Url = "https://evil.example/OsmoDive-win-x64.zip" }, folder, new Serve(good)));
+        var nestedSha = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(nested));
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateStage.StageAsync(Asset(nested, nestedSha), folder, new Serve(nested)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateStage.StageAsync(Asset(good, goodSha) with { Url = "https://evil.example/OsmoDive-win-x64.zip" }, folder, new Serve(good)));
         Assert.False(Directory.Exists(Path.Combine(folder, "staging")));
         Assert.False(File.Exists(Path.Combine(folder, "OsmoDive-win-x64.zip")));
         Directory.Delete(folder, true);

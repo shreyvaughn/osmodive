@@ -10,9 +10,9 @@ mkdir -p "$app"/Contents/MacOS "$app"/Contents/Resources
 cp .build/release/Dive "$app"/Contents/MacOS/Dive
 cp Support/Info.plist "$app"/Contents/Info.plist
 # One version for Mac and Windows: the VERSION file at the top of the clone.
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(tr -d '[:space:]' < VERSION)" "$app"/Contents/Info.plist
+plutil -replace CFBundleShortVersionString -string "$(tr -d '[:space:]' < VERSION)" "$app"/Contents/Info.plist
 # A build can use its own PostHog project key. Otherwise the constant in Sources/DiveCore/Analytics.swift is used.
-if [ -n "$OSMODIVE_POSTHOG_KEY" ]; then /usr/libexec/PlistBuddy -c "Add :OsmoDivePostHogKey string $OSMODIVE_POSTHOG_KEY" "$app"/Contents/Info.plist; fi
+if [ -n "$OSMODIVE_POSTHOG_KEY" ]; then plutil -replace OsmoDivePostHogKey -string "$OSMODIVE_POSTHOG_KEY" "$app"/Contents/Info.plist; fi
 cp Support/parakeet.py Support/setup-speech Support/Dive.icns "$app"/Contents/Resources/
 cp LICENSE Support/LICENSE.* NOTICES.md "$app"/Contents/Resources/
 Support/sign-app "$app" "${DIVE_SIGN_IDENTITY:--}" "$DIVE_SIGN_KEYCHAIN"

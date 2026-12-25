@@ -119,7 +119,9 @@ public static class UrlShortcut
             var eq = line.IndexOf('=');
             if (eq <= 0 || !line[..eq].Trim().Equals("URL", StringComparison.OrdinalIgnoreCase)) continue;
             var value = line[(eq + 1)..].Trim();
-            return Uri.TryCreate(value, UriKind.Absolute, out var u) ? u : null;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var u)) return null;
+            if (PolicySpec.BlockedShortcutSchemes.Contains(u.Scheme, StringComparer.OrdinalIgnoreCase)) return null;
+            return u;
         }
         return null;
     }
