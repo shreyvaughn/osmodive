@@ -18,7 +18,7 @@ import SwiftUI
     nonisolated static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     /// A build can set its own key in Info.plist. Otherwise the one constant in DiveCore.
     nonisolated static let key = (Bundle.main.object(forInfoDictionaryKey: "OsmoDivePostHogKey") as? String).flatMap { $0.isEmpty ? nil : $0 } ?? Analytics.projectKey
-    nonisolated static let recorder = AnalyticsRecorder(folder: folder, key: key, platform: "macos", version: version,
+    nonisolated static let recorder = AnalyticsRecorder(folder: folder, key: key, platform: Platform.os, version: version,
                                                         optedIn: !testing && (UserDefaults.standard.object(forKey: "analytics") as? Bool ?? true)
                                                             && !Privacy.current)
     /// The first-launch line shows until the window has been seen once.
@@ -58,12 +58,7 @@ import SwiftUI
             Usage.recorder.record(now: "osmodive_error", ["error_type": e.name.rawValue, "frames": Analytics.frames(e.callStackSymbols), "source": "exception", "fatal": true])
         }
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        #if arch(arm64)
-        let arch = "arm64"
-        #else
-        let arch = "x86_64"
-        #endif
-        recorder.track("osmodive_app_started", ["os": "macos", "os_version": "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", "arch": arch,
+        recorder.track("osmodive_app_started", ["os": Platform.os, "os_version": "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", "arch": Platform.arch,
                                                 "engine": Parakeet.installed ? "parakeet" : "apple", "ai_provider": engine.ai.kind.rawValue,
                                                 "language": Locale.current.language.languageCode?.identifier ?? ""])
         if !Parakeet.installed { recorder.track("osmodive_speech_engine", ["engine": "apple"]) }

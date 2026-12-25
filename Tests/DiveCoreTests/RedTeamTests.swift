@@ -13,6 +13,7 @@ private struct RedTeamVectors: Decodable {
     let shell_common_deny: [String]
     let web_deny: [WebCase]
     let secret_apps_true: [String]
+    let runs_code_mac_true: [String]
     let secret_fields_deny: [FieldCase]
     let foreign_negations_swift: [NegationCase]
     let benign_click_allow: [String]
@@ -72,6 +73,9 @@ private func loadVectors() throws -> RedTeamVectors {
             Issue.record("Expected deny for sensitive field: \(item.role) \(item.label)")
             return
         }
+    }
+    for bundle in v.runs_code_mac_true {
+        #expect(Safety.runsCode(bundle), "\(bundle)")
     }
 }
 

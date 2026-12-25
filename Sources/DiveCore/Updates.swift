@@ -76,15 +76,6 @@ public enum Updates {
     public static let downloads = "https://github.com/\(repository)/releases/download/"
     public static let interval: TimeInterval = 24 * 60 * 60
 
-    /// The Windows zip for one processor: "x64" or "arm64". The Mac builds from its clone and needs no asset.
-    public static func windowsAsset(arch: String) -> String? {
-        switch arch.lowercased() {
-        case "x64", "amd64", "x86_64": "OsmoDive-win-x64.zip"
-        case "arm64", "aarch64": "OsmoDive-win-arm64.zip"
-        default: nil
-        }
-    }
-
     /// The release when it is newer than this copy. Nil when it is not, or when either version cannot be read.
     public static func newer(_ release: Release, than current: String) -> Release? {
         guard let mine = SemVer(current), let theirs = release.version, mine < theirs else { return nil }

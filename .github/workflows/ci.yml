@@ -4,142 +4,54 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# The smoke test and the functional check start the real app. CI runs send no usage data.
+# CI runs send no usage data.
 env:
   OSMODIVE_NO_ANALYTICS: "1"
 
 jobs:
   mac:
-    name: macOS (Swift build and tests)
-    runs-on: macos-26
+    name: macOS Apple Silicon (arm64)
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Policy sync check
-        run: python3 scripts/gen_policy.py --check
-      - name: Swift version
-        run: swift --version
-      - name: Build
-        run: swift build
-      - name: Test
-        run: swift test
+      - name: Verify Apple Silicon (arm64)
+        run: |
+          [ "$(uname -m)" = "arm64" ] || { echo "Expected arm64 runner, got $(uname -m)"; exit 1; }
+          sw_vers
+      - name: Select Xcode 26 (Swift 6.2+)
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$xcode" ]; then
+            sudo xcode-select -s "$xcode/Contents/Developer"
+          fi
+          xcodebuild -version
+          swift --version
+      - name: Policy sync and Python checks
+        run: |
+          python3 scripts/gen_policy.py --check
+          python3 -m py_compile scripts/gen_policy.py Support/parakeet.py
+      - name: Build (arm64)
+        run: |
+          swift build --arch arm64
+          bin_dir="$(swift build --arch arm64 --show-bin-path)"
+          [ "$(lipo -archs "$bin_dir/Dive")" = "arm64" ] || { echo "Expected an arm64-only binary, got: $(lipo -archs "$bin_dir/Dive")"; exit 1; }
+      - name: Test (arm64)
+        run: swift test --arch arm64
       - name: Updates keep the macOS permissions
         run: Support/test-signing
 
-  windows:
-    name: Windows (early, .NET build and tests)
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: windows
-    steps:
-      - uses: actions/checkout@v4
-      - name: Policy sync check
-        working-directory: .
-        run: python3 scripts/gen_policy.py --check
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: windows/global.json
-      - name: Build
-        run: dotnet build -c Release
-      - name: Test
-        run: dotnet test -c Release --no-build
-      - name: Publish x64 and ARM64
-        run: |
-          dotnet publish src/OsmoDive.App -c Release -r win-x64 --self-contained false -o out/win-x64
-          dotnet publish src/OsmoDive.App -c Release -r win-arm64 --self-contained false -o out/win-arm64
-      # The release job below uploads these zips. The updater picks them by exact name (Updates.AssetName).
-      - name: Zip x64 and ARM64 for releases
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path out/release | Out-Null
-          foreach ($arch in "x64", "arm64") {
-            [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "out/win-$arch"), (Join-Path (Resolve-Path out/release) "OsmoDive-win-$arch.zip"))
-          }
-          Get-ChildItem out/release | Format-Table Name, Length
-      - uses: actions/upload-artifact@v4
-        with:
-          name: osmodive-windows-zips
-          path: windows/out/release
-          retention-days: 14
-      - name: Smoke test (start the app on real Windows)
-        shell: pwsh
-        run: ./ci/smoke.ps1 -Exe out/win-x64/OsmoDive.exe -Shots out/smoke
-      - name: Update swap (Update.cmd waits, copies the new files over, starts OsmoDive again)
-        shell: pwsh
-        run: ./ci/update-swap.ps1 -Zip out/release/OsmoDive-win-x64.zip -Out out/win-x64
-      # The functional check (tests/OsmoDive.WindowsCheck) needs the 482 MB Parakeet archive. It is cached by its
-      # SHA-256 from SpeechModels.cs. On a hit the app still checks the hash, unpacks and loads it; on a miss it downloads.
-      - name: Parakeet model from SpeechModels.cs
-        id: model
-        shell: pwsh
-        run: |
-          $src = Get-Content -Raw src/OsmoDive.Core/SpeechModels.cs
-          $sha = [regex]::Match($src, '"([0-9a-f]{64})", true').Groups[1].Value
-          $url = [regex]::Match($src, '"(https://github\.com/k2-fsa/[^"]+parakeet[^"]+\.tar\.bz2)"').Groups[1].Value
-          if (-not $sha -or -not $url) { throw "Could not read the Parakeet model from SpeechModels.cs" }
-          "sha=$sha" >> $env:GITHUB_OUTPUT
-          "url=$url" >> $env:GITHUB_OUTPUT
-      - name: Restore the Parakeet archive
-        id: model-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/parakeet-cache
-          key: parakeet-${{ steps.model.outputs.sha }}
-      - name: Put the cached archive where the app downloads it
-        if: steps.model-cache.outputs.cache-hit == 'true'
-        shell: pwsh
-        run: |
-          $models = Join-Path $env:LOCALAPPDATA "OsmoDive\models"
-          New-Item -ItemType Directory -Force -Path $models | Out-Null
-          Copy-Item (Join-Path $env:RUNNER_TEMP "parakeet-cache\parakeet-tdt-0.6b-v2-int8.tar.bz2") $models
-      - name: Functional check (open Notepad, read it, type, Parakeet and Whisper speech)
-        shell: pwsh
-        timeout-minutes: 30
-        run: |
-          $bin = Join-Path $env:RUNNER_TEMP "check-bin"
-          dotnet publish tests/OsmoDive.WindowsCheck -c Release -r win-x64 --self-contained false -o $bin
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $bin "OsmoDive.WindowsCheck.exe") --out out/smoke/check
-          exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: osmodive-windows-smoke
-          path: windows/out/smoke
-          retention-days: 14
-      - name: Fetch the Parakeet archive for the cache
-        if: always() && steps.model-cache.outputs.cache-hit != 'true' && steps.model.outputs.sha != ''
-        shell: pwsh
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP "parakeet-cache"
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          $file = Join-Path $dir "parakeet-tdt-0.6b-v2-int8.tar.bz2"
-          curl.exe -fsSL --retry 3 -o $file "${{ steps.model.outputs.url }}"
-          if ($LASTEXITCODE -ne 0) { throw "Download failed" }
-          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
-          if ($hash -ne "${{ steps.model.outputs.sha }}") { Remove-Item $file; throw "Archive hash $hash does not match SpeechModels.cs" }
-      - uses: actions/cache/save@v4
-        if: always() && steps.model-cache.outputs.cache-hit != 'true' && steps.model.outputs.sha != ''
-        with:
-          path: ${{ runner.temp }}/parakeet-cache
-          key: parakeet-${{ steps.model.outputs.sha }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: osmodive-windows-early
-          path: windows/out
-          retention-days: 14
-
-  # On main: when VERSION names a version with no tag yet, tag it and publish a GitHub Release with the Windows zips
-  # from this run. Both apps check the latest release once a day. Only this job can write to the repository.
+  # On main: when VERSION names a version with no tag yet, tag it and publish a GitHub Release.
+  # The Mac app checks the latest release once a day. Only this job can write to the repository.
   release:
     name: Release (when VERSION is new)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [mac, windows]
+    needs: [mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -159,11 +71,6 @@ jobs:
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/download-artifact@v4
-        if: steps.v.outputs.new == 'true'
-        with:
-          name: osmodive-windows-zips
-          path: zips
       - name: Release notes from the commits since the last tag
         if: steps.v.outputs.new == 'true'
         run: |
@@ -171,8 +78,7 @@ jobs:
           {
             echo "## Install or update"
             echo
-            echo "- **Mac:** OsmoDive builds from its clone, so there is no Mac download. Press Update in the OsmoDive window or menu, or run \`git pull && Support/install\` in your clone."
-            echo "- **Windows:** download the zip for your PC (x64 or ARM64), unpack it and run OsmoDive.exe. It needs the .NET 10 Desktop Runtime. From this version on, Update in the tray menu or in settings installs new versions."
+            echo "- **Mac (Apple silicon / arm64 only):** OsmoDive builds from its clone, so there is no download. Press Update in the OsmoDive window or menu, or run \`git pull && Support/install\` in your clone."
             echo
             echo "## Changes"
             echo
@@ -185,5 +91,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          gh release create "v$VERSION" zips/OsmoDive-win-x64.zip zips/OsmoDive-win-arm64.zip \
+          gh release create "v$VERSION" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OsmoDive v$VERSION" --notes-file notes.md

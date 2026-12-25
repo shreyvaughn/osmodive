@@ -24,7 +24,7 @@ Other tools checked 2026-12-16. OsmoDive updated 2026-12-17. Page for recording:
 | Gives the mic to Superwhisper | Yes, by itself | Not stated | Not found | Not found | Not found | Not found | Not found |
 | Asks before send, delete, pay | Yes, can be turned off | Told to watch it | Yes, by default | Left to the model | Not found | Yes, every input by default | Depends on the access you give |
 | Understands pictures and video | Pictures, if you allow it; video as single pictures | Yes | Yes | Yes | Optional | Optional | Yes |
-| Works on | Mac | Mac (macOS 26+) | Mac | Mac, Windows, Linux | Mac | Mac | Mac |
+| Works on | Mac (Apple silicon) | Mac (macOS 26+) | Mac | Mac, Windows, Linux | Mac | Mac | Mac |
 | Install | Build on this Mac | Inside ChatGPT | Build it yourself | Ready download | Ready download | Build it yourself | Build it yourself |
 | Public code | Yes, MIT | No | Yes, MIT | Yes, MIT | Yes, MIT | Yes, MIT | Yes, MIT |
 | GitHub stars, 16 Dec 2026 | Not published | Closed | 16,418 | 2,170 | 770 | 70 | 22 |

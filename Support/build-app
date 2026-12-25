@@ -1,19 +1,22 @@
 #!/bin/zsh
-# Builds .build/OsmoDive.app. A stable signature keeps macOS permissions across rebuilds.
+# Builds .build/OsmoDive.app for macOS on Apple silicon (arm64). A stable signature keeps macOS permissions across rebuilds.
 set -e
 cd "${0:A:h}/.."
+[ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { echo "OsmoDive requires macOS on Apple silicon (arm64)." >&2; exit 1; }
 # The keychain made for this Mac is open only during a build. This also closes it when the build fails.
 if [ -n "$DIVE_SIGN_KEYCHAIN" ]; then trap 'security lock-keychain "$DIVE_SIGN_KEYCHAIN" || true' EXIT; fi
-swift build -c release
+swift build -c release --arch arm64
+bin_dir="$(swift build -c release --arch arm64 --show-bin-path)"
+[ "$(lipo -archs "$bin_dir/Dive")" = "arm64" ] || { echo "Expected an arm64-only binary, got: $(lipo -archs "$bin_dir/Dive")" >&2; exit 1; }
 app=".build/OsmoDive.app"
 mkdir -p "$app"/Contents/MacOS "$app"/Contents/Resources
-cp .build/release/Dive "$app"/Contents/MacOS/Dive
+cp "$bin_dir/Dive" "$app"/Contents/MacOS/Dive
 cp Support/Info.plist "$app"/Contents/Info.plist
-# One version for Mac and Windows: the VERSION file at the top of the clone.
+# App version from the VERSION file at the top of the clone.
 plutil -replace CFBundleShortVersionString -string "$(tr -d '[:space:]' < VERSION)" "$app"/Contents/Info.plist
 # A build can use its own PostHog project key. Otherwise the constant in Sources/DiveCore/Analytics.swift is used.
 if [ -n "$OSMODIVE_POSTHOG_KEY" ]; then plutil -replace OsmoDivePostHogKey -string "$OSMODIVE_POSTHOG_KEY" "$app"/Contents/Info.plist; fi
 cp Support/parakeet.py Support/setup-speech Support/Dive.icns "$app"/Contents/Resources/
 cp LICENSE Support/LICENSE.* NOTICES.md "$app"/Contents/Resources/
 Support/sign-app "$app" "${DIVE_SIGN_IDENTITY:--}" "$DIVE_SIGN_KEYCHAIN"
-codesign --verify --strict "$app" && echo "Built $app"
+codesign --verify --strict "$app" && echo "Built $app (arm64)"

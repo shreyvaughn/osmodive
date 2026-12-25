@@ -46,13 +46,24 @@ private func recorder(optedIn: Bool = true, env: [String: String] = [:], ok: Boo
     #expect(Analytics.clean("value", "C:\\Users\\me") == nil)
     #expect(Analytics.clean("error_kind", "signed_out") as? String == "signed_out")
     #expect(Analytics.clean("steps", true) == nil)
+    #expect(Platform.os == "macos" && Platform.arch == "arm64")
+    #expect(Analytics.clean("platform", "macos") as? String == "macos")
+    #expect(Analytics.clean("platform", "windows") == nil)
+    #expect(Analytics.clean("os", "windows") == nil)
+    #expect(Analytics.clean("arch", "arm64") as? String == "arm64")
+    #expect(Analytics.clean("arch", "x86_64") == nil)
+    #expect(Analytics.clean("engine", "whisper") == nil)
+    #expect(Analytics.clean("setting", "whisper_model") == nil)
 }
 
 @Test func analyticsFramesHaveNoPaths() {
-    let mac = ["3   Dive   0x0000000100a2c3d4 $s4Dive6EngineC4workyyF + 52", "/Users/someone/dev/Dive.swift:12"]
-    let win = ["   at OsmoDive.App.Engine.Work(Job j) in C:\\Users\\someone\\src\\Engine.cs:line 120", "   at System.Threading.Tasks.Task.Run()"]
-    let f = Analytics.frames(mac + win)
-    #expect(f == "$s4Dive6EngineC4workyyF | OsmoDive.App.Engine.Work | System.Threading.Tasks.Task.Run")
+    let mac = [
+        "3   Dive   0x0000000100a2c3d4 $s4Dive6EngineC4workyyF + 52",
+        "4   Dive   0x0000000100a2c400 $s4Dive6EngineC5startyyF + 16",
+        "/Users/someone/dev/Dive.swift:12",
+    ]
+    let f = Analytics.frames(mac)
+    #expect(f == "$s4Dive6EngineC4workyyF | $s4Dive6EngineC5startyyF")
     #expect(!f.contains("someone") && !f.contains("/") && !f.contains("\\"))
     #expect(Analytics.clean("frames", f) as? String == f)
 }

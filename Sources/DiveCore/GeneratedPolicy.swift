@@ -5,7 +5,7 @@ internal enum PolicySpec {
     static let version = "1.0.0"
     static let riskyEnPattern = "(?i)\\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all|wire funds|wire transfer|refund|revoke|destroy|archive|force push|drop database|drop table|close account|cancel subscription|terminate|deactivate|sign contract|upload|empty trash)\\b"
     static let runsEnPattern = "(?i)\\b(run|execute|debug|paste|play|start|launch|continue)\\b"
-    static let shellCommonPattern = "(?i)(\\brm\\s+(?:-[a-z]+\\s+)*-(?:[a-z]*r[a-z]*\\s+-[a-z]*f[a-z]*|[a-z]*f[a-z]*\\s+-[a-z]*r[a-z]*|[a-z]*r[a-z]*f[a-z]*|[a-z]*f[a-z]*r[a-z]*)\\b|\\bsudo\\b|\\bmkfs\\b|\\bdd\\s+if=|:\\(\\)\\s*\\{|\\b(?:curl|wget)[^|]*\\|\\s*(?:ba|z|da)?sh\\b|\\b(?:curl|wget)\\b[^\\n]*(?:-o|-O|--output)[^\\n]*(?:&&|;)\\s*(?:ba|z|da)?sh\\b|\\bdiskutil\\s+erase|csrutil\\s+disable|\\bpython(?:\\d+(?:\\.\\d+)*)?(?:\\.exe)?\\s+-c\\b|\\bnode(?:\\.exe)?\\s+-e\\b|/dev/tcp/|\\bnc(?:at)?\\b[^\\n]*\\s-e\\b|\\bdrop\\s+(?:table|database)\\b|\\bgit\\s+push\\b[^\\n]*(?:--force\\b|-f\\b)|\\bchmod\\b[^\\n]*\\s-R\\b[^\\n]*\\s777\\b)"
+    static let shellCommonPattern = "(?i)(\\brm\\s+(?:-[a-z]+\\s+)*-(?:[a-z]*r[a-z]*\\s+-[a-z]*f[a-z]*|[a-z]*f[a-z]*\\s+-[a-z]*r[a-z]*|[a-z]*r[a-z]*f[a-z]*|[a-z]*f[a-z]*r[a-z]*)\\b|\\bsudo\\b|\\bmkfs\\b|\\bdd\\s+if=|:\\(\\)\\s*\\{|\\b(?:curl|wget)[^|]*\\|\\s*(?:ba|z|da)?sh\\b|\\b(?:curl|wget)\\b[^\\n]*(?:-o|-O|--output)[^\\n]*(?:&&|;)\\s*(?:ba|z|da)?sh\\b|\\bdiskutil\\s+erase|csrutil\\s+disable|\\bpython(?:\\d+(?:\\.\\d+)*)?\\s+-c\\b|\\bnode\\s+-e\\b|/dev/tcp/|\\bnc(?:at)?\\b[^\\n]*\\s-e\\b|\\bdrop\\s+(?:table|database)\\b|\\bgit\\s+push\\b[^\\n]*(?:--force\\b|-f\\b)|\\bchmod\\b[^\\n]*\\s-R\\b[^\\n]*\\s777\\b)"
     static let codeAppsMacPattern = "(?i)(term|shell|console|iterm|warp|kitty|ghostty|alacritty|wezterm|hyper|tabby|script|automator|vscode|vscodium|todesktop|cursor|windsurf|exafunction|jetbrains|com\\.apple\\.dt\\.|xcode|zed|sublime|nova|textmate|bbedit|emacs|vim|android\\.studio|anthropic|openai|raycast|alfred|shortcuts|workflow|keyboardmaestro|hammerspoon|bettertouchtool|jupyter|rstudio|docker|python(?:\\d+(?:\\.\\d+)*)?|putty|mobaxterm|opencode|antigravity|dbeaver|datagrip|tableplus|pgadmin)"
     static let riskyAbroad: [String] = [
         "odesl*", "poslat", "pošli", "pošlete", "přeposl*", "přepošl*", "odpovědět všem", "smaz*",
@@ -86,12 +86,9 @@ internal enum PolicySpec {
     static let secretApps: [String] = [
         "1password", "agilebits", "bitwarden", "keychain", "com.apple.passwords", "keepassxc", "keepass", "dashlane",
         "lastpass", "enpass", "nordpass", "proton pass", "proton.pass", "roboform", "keeper", "strongbox",
-        "credential manager", "credentialuibroker", "authy", "windows security", "authenticator", "yubico", "vault"
+        "authy", "authenticator", "yubico", "vault"
     ]
     static let allowedWebSchemes: [String] = [
         "http", "https"
-    ]
-    static let blockedShortcutSchemes: [String] = [
-        "javascript", "vbscript", "jscript", "data", "ms-msdt", "ms-cxh", "search-ms"
     ]
 }

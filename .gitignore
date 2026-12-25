@@ -5,3 +5,5 @@
 *.log
 *.p12
 *.pem
+__pycache__/
+*.pyc

@@ -2,28 +2,19 @@ import DiveCore
 import Foundation
 
 /// Installs the Parakeet speech model from inside the app by running Support/setup-speech.
-/// Apple Speech keeps working while it runs, and on Macs without Apple silicon.
+/// Apple Speech keeps working while it runs.
 @MainActor final class SpeechSetup: ObservableObject {
     enum State: Equatable { case idle, running(String), done, failed(String) }
     @Published private(set) var state = State.idle
     private var process: Process?
     private var began = Date()
 
-    /// Parakeet MLX runs only on Apple silicon.
-    static var supported: Bool {
-        #if arch(arm64)
-        true
-        #else
-        false
-        #endif
-    }
-    /// Show the offer: Apple silicon, nothing installed yet.
-    var needed: Bool { Self.supported && SpeechLanguage.current.model != nil && !Parakeet.installed }
-    static let intel = "This Mac has an Intel chip, so OsmoDive uses Apple's speech recognition. The better speech model needs Apple silicon."
+    /// Show the offer when nothing is installed yet for the current language.
+    var needed: Bool { SpeechLanguage.current.model != nil && !Parakeet.installed }
 
     /// `done` runs on the main actor after a good install.
     func start(model: SpeechLanguage.Model, script: String? = Bundle.main.path(forResource: "setup-speech", ofType: nil), done: @escaping () -> Void) {
-        guard Self.supported, process == nil else { return }
+        guard process == nil else { return }
         guard let script else { Usage.setup("speech", "failed", kind: "installer_missing"); return state = .failed("The installer is missing from this copy of OsmoDive. Reinstall the app.") }
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
