@@ -26,10 +26,14 @@ def send(**row):
 for seconds in (1, 2, 3, 5):
     hear(np.zeros(seconds * 16000, np.float32))
 send(ready=True)
+MAX_SAMPLES = 16000 * 30  # 30 s @ 16 kHz mono; guards against corrupt/malicious frame headers.
 pipe = sys.stdin.buffer
 while len(head := pipe.read(8)) == 8:
     number, count = struct.unpack("<II", head)
+    if count > MAX_SAMPLES:
+        send(id=number, error=True, error_type="FrameTooLarge")
+        break
     data = pipe.read(count * 4)
     if len(data) < count * 4: break
     try: send(id=number, text=hear(np.frombuffer(data, "<f4")))
-    except Exception: send(id=number, error=True)
+    except Exception as exc: send(id=number, error=True, error_type=type(exc).__name__)

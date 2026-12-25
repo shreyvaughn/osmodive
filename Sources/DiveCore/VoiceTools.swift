@@ -272,8 +272,7 @@ public struct VoiceGate: Sendable {
     }
 
     /// The words for "not" that are not English, in every language OsmoDive knows. A Czech or Slovak no on the verb itself makes another word, which the owner's-words rule already refuses.
-    private static let foreignNegators = Set((Words.sendNo + Words.sendNoAfter + ["nein", "kein", "keine", "keinen", "geen", "żaden", "nem"]).map(Words.fold))
-        .subtracting(["don", "dont", "not", "never", "won", "cannot", "can"])
+    private static let foreignNegators = Set(PolicySpec.foreignNegators.map(Words.fold))
     static func foreignNo(_ s: String) -> Set<String> {
         var found = Set(OpenTalk.plain(plain(s)).split(separator: " ").map(String.init)).intersection(foreignNegators)
         // Spanish says "no" right before the verb. After an English "no" as an answer comes a comma or nothing.

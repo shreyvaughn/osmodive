@@ -29,12 +29,12 @@ public enum Analytics {
     /// Every property any event may carry, and what its value may look like.
     public static let rules: [String: Rule] = [
         "app": .oneOf(["osmodive"]),
-        "platform": .oneOf(["macos", "windows"]),
+        "platform": .oneOf(["macos"]),
         "version": .token(32),
-        "os": .oneOf(["macos", "windows"]),
+        "os": .oneOf(["macos"]),
         "os_version": .token(24),
-        "arch": .oneOf(["arm64", "x86_64", "x64", "x86", "arm"]),
-        "engine": .oneOf(["parakeet", "whisper", "apple", "none"]),
+        "arch": .oneOf(["arm64"]),
+        "engine": .oneOf(["parakeet", "apple", "none"]),
         "ai_provider": .oneOf(["claude", "chatgpt", "local", "api"]),
         "language": .token(3),
         "step": .oneOf(["claude_code", "speech", "mic", "permissions"]),
@@ -53,7 +53,7 @@ public enum Analytics {
         "source": .oneOf(["crash", "ui", "task", "unclean_exit", "exception"]),
         "fatal": .bool,
         "setting": .oneOf(["asks", "hands_free", "name_only", "pictures", "eyes", "show_eyes", "ai_provider", "talk_key", "type_hotkey",
-                           "engine", "whisper_model", "microphone", "analytics"]),
+                           "engine", "microphone", "analytics"]),
         "value": .token(32),
     ]
 
@@ -89,8 +89,13 @@ public enum Analytics {
         switch rule {
         case .int:
             if value is Bool { return nil }
-            if let i = value as? Int { return i }
-            if let d = value as? Double, d.isFinite { return Int(d) }
+            let upper = key == "steps" ? 10_000 : Int.max
+            if let i = value as? Int { return min(max(i, 0), upper) }
+            if let d = value as? Double, d.isFinite {
+                if d <= 0 { return 0 }
+                if d >= Double(upper) { return upper }
+                return Int(d)
+            }
             return nil
         case .bool: return value as? Bool
         case .oneOf(let set): return (value as? String).flatMap { set.contains($0) ? $0 : nil }
@@ -133,13 +138,9 @@ public enum Analytics {
     public static func frames(_ lines: [String], most: Int = 6) -> String {
         var out: [String] = []
         for line in lines {
-            var s = line
-            // Windows: "   at Name.Space.Type.Method(Args) in C:\path\file.cs:line 12"
-            if let r = s.range(of: " in ") { s = String(s[..<r.lowerBound]) }
-            s = s.trimmingCharacters(in: .whitespaces)
-            if s.hasPrefix("at ") { s.removeFirst(3) }
+            var s = line.trimmingCharacters(in: .whitespaces)
             if let p = s.firstIndex(of: "(") { s = String(s[..<p]) }
-            // Mac: "3   Dive   0x0000000100a2c3d4 $s4Dive6EngineC4workyyF + 52"
+            // macOS: "3   Dive   0x0000000100a2c3d4 $s4Dive6EngineC4workyyF + 52"
             let parts = s.split(separator: " ", omittingEmptySubsequences: true)
             if parts.count >= 4, parts[2].hasPrefix("0x") {
                 s = String(parts[3])

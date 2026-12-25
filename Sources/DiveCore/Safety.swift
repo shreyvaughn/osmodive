@@ -12,22 +12,48 @@ public enum Verdict: Equatable, Sendable {
 /// Every step from every lane passes here right before it runs.
 /// Rules follow Freefall's gate.py (MIT), with label checks added.
 public enum Safety {
-    private static let risky = #"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all)\b"#
-    private static let shell = #"(?i)(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|curl[^|]*\|\s*(ba|z)?sh|wget[^|]*\|\s*(ba|z)?sh|\bdiskutil\s+erase|csrutil\s+disable)"#
-    private static let runs = #"(?i)\b(run|execute|debug|paste|play|start|launch|continue)\b"#
+    private static let risky = PolicySpec.riskyEnPattern
+    private static let shell = PolicySpec.shellCommonPattern
+    private static let runs = PolicySpec.runsEnPattern
     /// Apps where typed or pasted text can run as code. Matched broadly: a wrong match only costs a question.
-    private static let codeApps = #"(?i)(term|shell|console|iterm|warp|kitty|ghostty|alacritty|wezterm|hyper|tabby|script|automator|vscode|vscodium|todesktop|cursor|windsurf|exafunction|jetbrains|com\.apple\.dt\.|xcode|zed|sublime|nova|textmate|bbedit|emacs|vim|android\.studio|anthropic|openai|raycast|alfred|shortcuts|workflow|keyboardmaestro|hammerspoon|bettertouchtool|jupyter|rstudio|docker)"#
+    private static let codeApps = PolicySpec.codeAppsMacPattern
     /// The same in the other languages, matched on folded text (Words.fold).
     private static let riskyAbroad = Words.pattern(Words.risky)
     private static let runsAbroad = Words.pattern(Words.runs)
     private static let sendsAbroad = #"^\s*"# + Words.pattern(Words.sendButtons)
+    private static let secretField = Words.pattern(PolicySpec.secretFieldLabels)
+    private static let passwordApps = "(?i)(" + PolicySpec.secretApps.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|") + ")"
     private static let sendVerbs = Set(Words.sendVerbs.map(Words.fold)), sendNo = Set(Words.sendNo.map(Words.fold))
     private static let sendLater = Set(Words.sendLater.map(Words.fold)), sendToMe = Set(Words.sendToMe.map(Words.fold))
     private static let sendNoAfter = Set(Words.sendNoAfter.map(Words.fold))
     private static let guardedApps = #"(?i)\b(terminal|iterm|warp|kitty|ghostty|alacritty|wezterm|hyper|console|script editor|automator|shortcuts|system settings|keychain access|passwords|disk utility|migration assistant)"#
 
+    /// Apps that hold passwords or 2FA secrets. A picture of one is never taken.
+    public static func isPasswordApp(_ nameOrBundle: String) -> Bool { hit(passwordApps, nameOrBundle) }
+
     /// Typed text reaches a shell in these apps, so every entry is shown and asked.
     public static func runsCode(_ bundle: String) -> Bool { bundle.isEmpty || hit(codeApps, bundle) }
+
+    /// True if target is a password role or a text field whose label indicates a secret or credential.
+    public static func isSensitiveField(_ target: Target?) -> Bool {
+        guard let target else { return false }
+        return target.role == "password" || (target.isField && hitFolded(secretField, target.label))
+    }
+
+    /// Normalizes text before shell inspection: NFKC fold, strip hidden/format chars, collapse IFS/quotes/carets.
+    static func normalizeForShell(_ text: String) -> String {
+        let nfkc = text.precomposedStringWithCompatibilityMapping
+        var scalars = String.UnicodeScalarView()
+        for u in nfkc.unicodeScalars {
+            if u == "\r" || u == "\n" { scalars.append(" "); continue }
+            if hidden(u) { continue }
+            scalars.append(u)
+        }
+        return String(scalars)
+            .replacingOccurrences(of: #"\$\{?IFS\}?"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"[\\'"`]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "^", with: "")
+    }
 
     /// Characters that a question cannot show truthfully: line breaks, controls, invisible and text-direction marks.
     private static func hidden(_ c: Unicode.Scalar) -> Bool {
@@ -81,17 +107,31 @@ public enum Safety {
 
     /// A web address can carry text off this Mac, so words the owner did not say are shown first.
     public static func checkWeb(_ site: String, _ query: String, request: String) -> Verdict {
+        if site.unicodeScalars.contains(where: hidden) || VoiceGate.mixedScripts(site) {
+            return .deny("That web address contains unsafe characters.")
+        }
+        var targetSite = site
+        if let range = targetSite.range(of: #"^\s*([a-zA-Z][a-zA-Z0-9+.\-]*):"#, options: .regularExpression) {
+            let scheme = String(targetSite[range]).trimmingCharacters(in: .whitespaces).dropLast().lowercased()
+            guard PolicySpec.allowedWebSchemes.contains(scheme) else {
+                return .deny("That web address scheme is not allowed.")
+            }
+            guard let parsed = URL(string: targetSite.trimmingCharacters(in: .whitespaces)), let host = parsed.host, !host.isEmpty else {
+                return .deny("That web address is invalid.")
+            }
+            targetSite = host
+        }
         let said = Set(Router.key(request.lowercased().replacingOccurrences(of: " dot ", with: ".")).split(separator: " "))
         let named: Bool
-        if site.contains(".") {
-            guard let exact = saidAddress(site, request) else { return .deny("I only open addresses you say.") }
+        if targetSite.contains(".") {
+            guard let exact = saidAddress(targetSite, request) else { return .deny("I only open addresses you say.") }
             named = exact
         } else {
-            named = said.contains(Substring(site)) || (site == "google" && !query.isEmpty) || (site == "x" && said.contains("twitter"))
+            named = said.contains(Substring(targetSite)) || (targetSite == "google" && !query.isEmpty) || (targetSite == "x" && said.contains("twitter"))
         }
         let spoken = Router.key(query).split(separator: " ").allSatisfy(said.contains)
         if named, spoken { return .allow }
-        return .confirm(query.isEmpty ? "Open \(site)?" : "Search \(site) for “\(shown(query))”?")
+        return .confirm(query.isEmpty ? "Open \(targetSite)?" : "Search \(targetSite) for “\(shown(query))”?")
     }
 
     private static let safeCombos: Set<String> = ["cmd+l", "cmd+t", "cmd+f", "cmd+c", "cmd+a", "cmd+z", "cmd+shift+z", "cmd+s", "cmd+n", "cmd+r", "cmd+[", "cmd+]", "cmd+=", "cmd+-", "ctrl+tab", "ctrl+shift+tab", "shift+tab", "cmd+tab"]
@@ -188,10 +228,8 @@ public enum Safety {
             if words.isDisjoint(with: Router.key(target?.label ?? "").split(separator: " ")) { return .confirm("Click “\(shown(String(name.prefix(60))))”? Only the AI can name it, from the picture.") }
             return .allow
         case .type(_, let text):
-            if (target ?? focus)?.role == "password" { return .deny("I never type into password fields.") }
-            let plain = text.replacingOccurrences(of: #"\$\{?IFS\}?"#, with: " ", options: .regularExpression)
-                .replacingOccurrences(of: #"[\\'"`]"#, with: "", options: .regularExpression)
-            if hit(shell, plain) { return .deny("That text is a dangerous shell command.") }
+            if isSensitiveField(target ?? focus) { return .deny("I never type into password fields.") }
+            if hit(shell, normalizeForShell(text)) { return .deny("That text is a dangerous shell command.") }
             if runsCode(bundle) {
                 if text.count > 300 { return .deny("That is too much text to check for this app.") }
                 if text.unicodeScalars.contains(where: hidden) { return .deny("I only type one plain line at a time in this app.") }

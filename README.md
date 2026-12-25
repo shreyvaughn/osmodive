@@ -1,8 +1,8 @@
-# OsmoDive: a free, open source alternative to OpenAI Skydive for Mac
+# OsmoDive: a free, open source alternative to OpenAI Skydive for Mac (Apple silicon)
 
-**Talk to your Mac and AI clicks, types and scrolls for you.** OsmoDive is a voice-controlled computer-use agent for macOS. It runs on the Claude plan you already have, or on a ChatGPT plan, a local model (Ollama, LM Studio) or an API key.
+**Talk to your Mac and AI clicks, types and scrolls for you.** OsmoDive is a voice-controlled computer-use agent built exclusively for macOS on Apple silicon (`arm64`). It runs on the Claude plan you already have, or on a ChatGPT plan, a local model (Ollama, LM Studio) or an API key.
 
-[![CI](https://github.com/shreyvaughn/osmodive/actions/workflows/ci.yml/badge.svg)](https://github.com/shreyvaughn/osmodive/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-black?logo=apple) ![Swift 6.2](https://img.shields.io/badge/Swift-6.2-orange?logo=swift)
+[![CI](https://github.com/shreyvaughn/osmodive/actions/workflows/ci.yml/badge.svg)](https://github.com/shreyvaughn/osmodive/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-black?logo=apple) ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64%20only-black?logo=apple) ![Swift 6.2](https://img.shields.io/badge/Swift-6.2-orange?logo=swift)
 
 [Website](https://dive.osmosync.com) · [Watch the demo](https://youtu.be/fehJJVGhUUU) · [Install](#install) · [OsmoDive vs Skydive](#osmodive-vs-openai-skydive) · [Privacy](#privacy-and-analytics) · [FAQ](#faq)
 
@@ -20,10 +20,10 @@ Control your Mac by talking. Hold **right Option** (or a shortcut you choose), s
 > **Early version.** It clicks and types for you, and it can make mistakes. Text on a web page could also try to mislead the AI. Keep "Ask before risky steps" on until you trust it, and do not leave it alone with anything important.
 
 ## What you need
-- macOS 13 or later (Intel or Apple silicon). "Look at pictures" needs macOS 14 or later.
+- macOS 13 or later on Apple silicon (M1 or newer; `arm64` only). Intel Macs and Windows are not supported. "Look at pictures" needs macOS 14 or later.
 - Xcode with Swift 6.2 or later
 - One AI from the table below
-- For hands-free and the best speech recognition (NVIDIA Parakeet, recommended): Apple silicon and about 2.5 GB of disk space. Intel Macs use Apple's speech recognition.
+- For hands-free and the best speech recognition (NVIDIA Parakeet, recommended): about 2.5 GB of disk space.
 
 ## Install
 > **Cloned before v0.6.0?** Run `git pull && Support/install` once in your clone. From then on OsmoDive checks for updates by itself.
@@ -34,7 +34,7 @@ Run this inside this folder.
 Support/install
 ```
 
-On Apple silicon, OsmoDive then offers Parakeet speech (recommended, about 2.5 GB) on the Home page of its window. Click "Set Up" and keep the app open. It installs on its own, with no Homebrew needed, and starts Parakeet when it finishes. Until then holding right Option uses Apple's speech recognition. You can also run `Support/setup-speech` in this folder.
+OsmoDive then offers Parakeet speech (recommended, about 2.5 GB) on the Home page of its window. Click "Set Up" and keep the app open. It installs on its own, with no Homebrew needed, and starts Parakeet when it finishes. Until then holding right Option uses Apple's speech recognition. You can also run `Support/setup-speech` in this folder.
 
 Then allow three things when macOS asks: **Accessibility** (to read controls and click), **Microphone** and **Speech Recognition**. Eye tracking also asks for the camera, and "Look at pictures" for **Screen & System Audio Recording**. Both only if you turn them on. macOS wants OsmoDive reopened after you allow pictures, and may ask you again from time to time. Updates keep these permissions, because `Support/install` signs every build with the same certificate: your Apple Development certificate if you have one, or one it makes for this Mac and keeps in `~/Library/Application Support/OsmoDive/signing`. An Apple certificate is the stronger choice: a program that already runs as you could read the password of the one made for this Mac and sign an app that macOS takes for OsmoDive. If you installed 0.7.0 or earlier without an Apple certificate, macOS asks one last time after the next update.
 
@@ -48,7 +48,7 @@ OsmoDive asks GitHub for the newest release when it starts and once a day. Only 
 - **If the clone has your own changes,** is on another branch or has moved, Update opens the [releases page](https://github.com/shreyvaughn/osmodive/releases) instead. Update it by hand with `git pull && Support/install`.
 - **To switch it off,** turn off "Check for updates" in the OsmoDive window, or turn on [private mode](#private-mode).
 
-Each release comes from the `VERSION` file. When a change to it reaches `main`, CI tags it and publishes a GitHub Release with the Windows zips.
+Each release comes from the `VERSION` file. When a change to it reaches `main`, CI tags it and publishes a GitHub Release.
 
 ## Choose your AI
 Pick it in the OsmoDive window under "AI Model". On first start OsmoDive checks what is already set up on this Mac and uses it, Claude first, then ChatGPT. A running Ollama or LM Studio is filled in when you pick "Local model". Each choice shows "Ready", "Not signed in" or "Not set up". "Set Up" opens Terminal to install the tool and sign you in, and OsmoDive switches over once you are signed in.
@@ -197,27 +197,26 @@ Private mode is one switch under General > Privacy that stops OsmoDive's own bac
 
 **What still leaves your Mac:** everything in [What leaves your Mac](#what-leaves-your-mac). Your requests, with the names of controls on screen, still go to the AI you chose, the empty request that opens its connection still goes out when you use an API key, and your audio still goes to a voice model if you connected one. Spoken replies use the Mac voice instead of a cloud voice; a speech server at localhost still works. Set up buttons still download what they install, and links open in your browser. Codex, for the ChatGPT choice, has its own settings for what it sends.
 
-To set it from Terminal, run `OSMODIVE_PRIVATE=1 Support/install`, or `OSMODIVE_PRIVATE=0` to turn it off. The Windows app does not have private mode yet.
+To set it from Terminal, run `OSMODIVE_PRIVATE=1 Support/install`, or `OSMODIVE_PRIVATE=0` to turn it off.
 
 ## Privacy and analytics
 OsmoDive sends anonymous usage data so we can see what breaks, what is slow and which features people use. It is on by default, and one switch turns it off. It never sends what you said or typed, your speech, your screen or what is on it, the names of apps you open, window titles or file paths.
 
 **How to turn it off:**
-- Mac: in the OsmoDive window, switch off "Share anonymous usage data", or turn on [private mode](#private-mode).
-- Windows: in settings, set "Share anonymous usage data" to Off.
+- In the OsmoDive window, switch off "Share anonymous usage data", or turn on [private mode](#private-mode).
 - Anywhere: set the environment variable `OSMODIVE_NO_ANALYTICS=1` or `DO_NOT_TRACK=1`. Either one overrides the switch.
 
 When it is off, the events still waiting are deleted and nothing more is sent.
 
 **Where it goes:** [PostHog](https://posthog.com) Cloud US (`us.i.posthog.com`). Every event says not to store your IP address (`$ip` is null), not to look up your location from it (`$geoip_disable`), and not to build a person profile (`$process_person_profile` is false). The project key in the code can only add events, never read them.
 
-**Who you are to us:** a random ID made on first use and kept in a file on your computer. It has no link to your hardware, your name or your account. Delete the `analytics` folder below to get a new one.
+**Who you are to us:** a random ID made on first use and kept in a file on your Mac. It has no link to your hardware, your name or your account. Delete the `analytics` folder below to get a new one.
 
-**Every event and every property.** Each event also carries `app` (always `osmodive`), `platform` (`macos` or `windows`), `version` and the random ID. Code in `Sources/DiveCore/Analytics.swift` and `windows/src/OsmoDive.Core/Analytics.cs` drops any other key, and any value that does not fit its rule, before an event is queued. Tests check this.
+**Every event and every property.** Each event also carries `app` (always `osmodive`), `platform` (`macos`), `version` and the random ID. Code in `Sources/DiveCore/Analytics.swift` drops any other key, and any value that does not fit its rule, before an event is queued. Tests check this.
 
 | Event | Properties | When |
 |---|---|---|
-| `osmodive_app_started` | `os`, `os_version` (such as 15.2.0), `arch`, `engine` (parakeet, whisper or apple), `ai_provider` (claude, chatgpt, local or api), `language` (two letters, such as en) | Each start |
+| `osmodive_app_started` | `os` (`macos`), `os_version` (such as 15.2.0), `arch` (`arm64`), `engine` (parakeet, apple or none), `ai_provider` (claude, chatgpt, local or api), `language` (two letters, such as en) | Each start |
 | `osmodive_daily_active` | none | At most once a day |
 | `osmodive_setup_step` | `step` (claude_code, speech, mic or permissions), `status` (started, done or failed), `error_kind` (a short code such as signed_out or denied), `seconds` | A setup step starts, ends or fails |
 | `osmodive_speech_engine` | `engine`, `install_seconds`, `load_ms` | The speech model is installed or loaded |
@@ -229,7 +228,7 @@ Error messages are never sent, only type names, because a message can quote a wi
 
 **How it is sent:** events wait in memory and in a small file, and go out in batches every 60 seconds and when you quit. A send that fails, or takes more than 5 seconds, is dropped quietly and tried again later. At most 500 events wait; older ones go first. Sending never holds up the talk key, the screen reading or the window.
 
-**On your computer:** Mac `~/Library/Application Support/Dive/analytics/`, Windows `%LOCALAPPDATA%\OsmoDive\analytics\`. The folder holds `install-id`, `queue.jsonl` (events not sent yet), `last-active` (the day of the last daily event) and `running` (to notice a crash at the next start).
+**On your Mac:** `~/Library/Application Support/Dive/analytics/`. The folder holds `install-id`, `queue.jsonl` (events not sent yet), `last-active` (the day of the last daily event) and `running` (to notice a crash at the next start).
 
 ## What it cannot do
 - Follow video or games live. It sees single pictures, and only with "Look at pictures" on.
@@ -243,7 +242,7 @@ See [docs/COMPARE.md](docs/COMPARE.md) for how it differs from other tools.
 |---|---|---|
 | Price | Free and open source (MIT). Uses an AI plan you already have | Needs ChatGPT Pro, from $100 a month, on a personal account |
 | AI | Claude plan, ChatGPT plan, local model or API key | ChatGPT |
-| Works on | macOS 13 or later, plus an early Windows version | macOS 26 or later |
+| Works on | macOS 13 or later (Apple silicon / `arm64` only) | macOS 26 or later |
 | Reads the screen | Control names first, one picture only when needed and if you allow it | Sees the screen |
 | Source code | Public | Closed |
 
@@ -272,20 +271,9 @@ Code, log and settings names still say "Dive", the first name of this project.
 
 **Can it use a local model?** Yes, through Ollama or LM Studio. This path is built but not tested yet. Speech becomes text on your Mac. The names and text it reads still go to the AI you choose.
 
-**Does it work on Windows?** An early Windows version is in [`windows/`](windows/). It has not been tested on a real Windows PC yet.
+**Does it work on Intel Macs or Windows?** No. OsmoDive is exclusive to macOS on Apple silicon (`arm64`).
 
 **Is it safe to let it click for me?** It is an early version and it makes mistakes. Keep "Ask before risky steps" on. Any click or key press by you stops it.
-
-## Windows (early, experimental)
-OsmoDive is a Mac app first. The Mac version is the one we tune and test. A Windows version is being built in [`windows/`](windows/) as an addition. It has not been tested on a real Windows PC yet.
-
-- **What it has:** hold Right Ctrl to talk, or type a request. It reads control names through Windows UI Automation and clicks, types and scrolls for you with your Claude plan. Speech runs on your PC with a local Whisper model.
-- **What it lacks for now:** hands-free, "Look at pictures", windows by place, eye tracking, a ChatGPT plan, local models, API keys and connected voice models.
-- **What you need:** Windows 10 (2004) or later, or Windows 11, on x64 or ARM64. The .NET 10 Desktop Runtime. [Claude Code](https://code.claude.com) for Windows, signed in.
-- **Updates:** download the zip for your PC from the [releases page](https://github.com/shreyvaughn/osmodive/releases). From then on, Update in the tray menu or settings installs each new version.
-- **How to build and test:** see [windows/README.md](windows/README.md). The plan is in [docs/WINDOWS-PLAN.md](docs/WINDOWS-PLAN.md).
-
-Windows cannot control apps that run as administrator, so OsmoDive tells you when it meets one.
 
 ## License
 MIT. See [LICENSE](LICENSE) and [NOTICES.md](NOTICES.md) for the projects it builds on.

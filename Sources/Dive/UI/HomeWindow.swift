@@ -55,7 +55,7 @@ struct HomeWindow<M: DiveModel>: View {
 
     /// Steps left before OsmoDive can work.
     private var missing: Int {
-        (permissions.trusted ? 0 : 1) + (permissions.hears == nil ? 0 : 1) + (SpeechSetup.supported && !engine.speechInstalled ? 1 : 0)
+        (permissions.trusted ? 0 : 1) + (permissions.hears == nil ? 0 : 1) + (!engine.speechInstalled ? 1 : 0)
     }
 
     var body: some View {
@@ -177,7 +177,7 @@ private struct HomePage<M: DiveModel>: View {
         return model.isEmpty ? name : "\(name), \(model)"
     }
     private var shortcut: TalkShortcut { engine.talkKey.shortcut }
-    private var needsSpeech: Bool { SpeechSetup.supported && !engine.speechInstalled }
+    private var needsSpeech: Bool { !engine.speechInstalled }
     private var ready: Bool { permissions.trusted && permissions.hears == nil && !needsSpeech }
 
     var body: some View {
@@ -211,7 +211,7 @@ private struct HomePage<M: DiveModel>: View {
                         Button("Open Settings") { openPrivacy(hears.pane) }
                     }
                 }
-                if SpeechSetup.supported, !engine.speechInstalled || engine.speechSetup.state == .done {
+                if !engine.speechInstalled || engine.speechSetup.state == .done {
                     RowDivider()
                     SpeechRow(engine: engine, setup: engine.speechSetup)
                 }
@@ -270,27 +270,23 @@ struct SpeechRow<M: DiveModel>: View {
     @ObservedObject var engine: M
     @ObservedObject var setup: SpeechSetup
     var body: some View {
-        if !SpeechSetup.supported {
-            SettingRow("Apple speech", symbol: "waveform", tint: .gray, detail: SpeechSetup.intel)
-        } else {
-            switch setup.state {
-            case .running(let step):
-                SettingRow("Installing Parakeet speech", symbol: "arrow.down", tint: .blue, detail: "\(step). Keep OsmoDive open; holding \(engine.talkKey.shortcut.short) still works meanwhile.") {
-                    ProgressView().controlSize(.small)
-                }
-            case .failed(let why):
-                SettingRow("Speech setup failed", symbol: "exclamationmark.triangle.fill", tint: .orange, detail: why) {
-                    Button("Try Again") { engine.setUpSpeech() }
-                }
-            case .idle where !engine.speechInstalled:
-                SettingRow("Parakeet speech", symbol: "waveform", tint: .blue, detail: "Understands you far better than Apple speech. Runs on this Mac. About 2.5 GB.", badge: "Recommended") {
-                    Button("Set Up") { engine.setUpSpeech() }.buttonStyle(.borderedProminent).tint(.dive)
-                }
-            case .idle, .done:
-                SettingRow("Parakeet speech", symbol: "waveform", tint: .green,
-                           detail: engine.speechReady || setup.state != .done ? "Runs on this Mac and understands you far better than Apple speech." : "Installed. If it does not start, reopen OsmoDive.") {
-                    Done()
-                }
+        switch setup.state {
+        case .running(let step):
+            SettingRow("Installing Parakeet speech", symbol: "arrow.down", tint: .blue, detail: "\(step). Keep OsmoDive open; holding \(engine.talkKey.shortcut.short) still works meanwhile.") {
+                ProgressView().controlSize(.small)
+            }
+        case .failed(let why):
+            SettingRow("Speech setup failed", symbol: "exclamationmark.triangle.fill", tint: .orange, detail: why) {
+                Button("Try Again") { engine.setUpSpeech() }
+            }
+        case .idle where !engine.speechInstalled:
+            SettingRow("Parakeet speech", symbol: "waveform", tint: .blue, detail: "Understands you far better than Apple speech. Runs on this Mac. About 2.5 GB.", badge: "Recommended") {
+                Button("Set Up") { engine.setUpSpeech() }.buttonStyle(.borderedProminent).tint(.dive)
+            }
+        case .idle, .done:
+            SettingRow("Parakeet speech", symbol: "waveform", tint: .green,
+                       detail: engine.speechReady || setup.state != .done ? "Runs on this Mac and understands you far better than Apple speech." : "Installed. If it does not start, reopen OsmoDive.") {
+                Done()
             }
         }
     }

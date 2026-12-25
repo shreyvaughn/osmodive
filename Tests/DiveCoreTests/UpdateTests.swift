@@ -21,10 +21,10 @@ import Testing
 
 private let sample = """
 {"tag_name": "v0.7.0", "html_url": "https://github.com/shreyvaughn/osmodive/releases/tag/v0.7.0", "assets": [
- {"name": "OsmoDive-win-x64.zip", "size": 1000, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-win-x64.zip", "digest": "sha256:00"},
- {"name": "OsmoDive-win-arm64.zip", "size": 0, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-win-arm64.zip"},
- {"name": "OsmoDive-win-arm64.zip.bak", "size": 5, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-win-arm64.zip.bak"},
- {"name": "OsmoDive-mac.zip", "size": 5, "browser_download_url": "https://evil.example/OsmoDive-mac.zip"}
+ {"name": "OsmoDive-mac-arm64.zip", "size": 1000, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-mac-arm64.zip", "digest": "sha256:00"},
+ {"name": "OsmoDive-mac-arm64-empty.zip", "size": 0, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-mac-arm64-empty.zip"},
+ {"name": "OsmoDive-mac-arm64.zip.bak", "size": 5, "browser_download_url": "https://github.com/shreyvaughn/osmodive/releases/download/v0.7.0/OsmoDive-mac-arm64.zip.bak"},
+ {"name": "OsmoDive-mac-arm64-evil.zip", "size": 5, "browser_download_url": "https://evil.example/OsmoDive-mac-arm64-evil.zip"}
 ]}
 """
 
@@ -39,14 +39,13 @@ private let sample = """
 
 @Test func picksOnlyTheExpectedAsset() throws {
     let r = try JSONDecoder().decode(Release.self, from: Data(sample.utf8))
-    #expect(Updates.windowsAsset(arch: "X64") == "OsmoDive-win-x64.zip")
-    #expect(Updates.windowsAsset(arch: "Arm64") == "OsmoDive-win-arm64.zip")
-    #expect(Updates.windowsAsset(arch: "x86") == nil)
-    #expect(r.asset(named: "OsmoDive-win-x64.zip")?.size == 1000)
-    #expect(r.asset(named: "OsmoDive-win-x64.zip")?.digest == "sha256:00")
+    #expect(r.asset(named: "OsmoDive-mac-arm64.zip")?.size == 1000)
+    #expect(r.asset(named: "OsmoDive-mac-arm64.zip")?.digest == "sha256:00")
     // Empty, near-miss names and other hosts are refused.
-    #expect(r.asset(named: "OsmoDive-win-arm64.zip") == nil)
-    #expect(r.asset(named: "OsmoDive-mac.zip") == nil)
+    #expect(r.asset(named: "OsmoDive-mac-arm64-empty.zip") == nil)
+    #expect(r.asset(named: "OsmoDive-mac-arm64.zip.bak")?.size == 5)
+    #expect(r.asset(named: "OsmoDive-mac-arm64-missing.zip") == nil)
+    #expect(r.asset(named: "OsmoDive-mac-arm64-evil.zip") == nil)
 }
 
 @Test func quotesPathsForTheShell() {
