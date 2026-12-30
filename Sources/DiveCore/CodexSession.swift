@@ -139,13 +139,14 @@ public final class CodexSession: Brain, @unchecked Sendable {
         guard listed["shell_tool"] != nil else { throw BrainError("This version of Codex is not supported. Update Codex and try again.", code: "codex_unsupported", canRetry: false) }
         let disable = listed.keys.sorted().flatMap { ["--disable", $0] }
         let after = Self.features(path, disable)
-        // Codex 0.179 lists unified_exec as on even after --disable, yet with shell_tool off a live check found no shell.
-        // Only that checked version gets the exception. Any other version must report every tool off.
-        let checked = (Self.run(path, ["--version"]) ?? "").hasPrefix("codex-cli 0.179.")
+        // Codex 0.179 and 0.180 list unified_exec as on even after --disable, yet with shell_tool off a live check found no shell.
+        // Only those checked versions get the exception. Any other version must report every tool off.
+        let installed = Self.run(path, ["--version"]) ?? ""
+        let checked = ["codex-cli 0.179.", "codex-cli 0.180."].contains { installed.hasPrefix($0) }
         let on = after.filter { $0.value && Self.tools.contains($0.key) && !(checked && $0.key == "unified_exec") }
         guard after["shell_tool"] == false, on.isEmpty else {
             let version = (Self.run(path, ["--version"]) ?? "this Codex").trimmingCharacters(in: .whitespacesAndNewlines)
-            throw BrainError("I could not switch off the tools in \(version) (\((on.keys.sorted() + (after["shell_tool"] == false ? [] : ["shell_tool"])).joined(separator: ", "))), so I did not start it. OsmoDive is checked with Codex 0.179.", code: "codex_tools_on", canRetry: false)
+            throw BrainError("I could not switch off the tools in \(version) (\((on.keys.sorted() + (after["shell_tool"] == false ? [] : ["shell_tool"])).joined(separator: ", "))), so I did not start it. OsmoDive is checked with Codex 0.179 and 0.180.", code: "codex_tools_on", canRetry: false)
         }
         guard let list = Self.run(path, disable + ["mcp", "list", "--json"]),
               let servers = try? JSONSerialization.jsonObject(with: Data(list.utf8)) as? [[String: Any]] else { throw BrainError("I could not read the MCP servers in Codex, so I did not start it.", code: "codex_mcp_unreadable") }
