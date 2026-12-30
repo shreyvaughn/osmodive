@@ -169,6 +169,13 @@ public class WindowsQualityTests
         files.Remove(Path.Combine(m.Id, "joiner.int8.onnx"));
         Assert.False(Check());
 
+        // An install from the earlier archive has no weights file and keeps its old mark. A new one must have the file.
+        files[Path.Combine(m.Id, "joiner.int8.onnx")] = 1000;
+        files.Remove(Path.Combine(m.Id, "encoder.int8.weights"));
+        Assert.False(Check());
+        marker = m.Earlier!.Value.Sha256;
+        Assert.True(Check());
+
         var w = SpeechModels.WhisperBase;
         Assert.True(SpeechModels.Installed(w, p => p == "ggml-base.en.bin" ? w.Size : null, _ => null));
         Assert.False(SpeechModels.Installed(w, p => p == "ggml-base.en.bin" ? w.Size - 1 : null, _ => null));

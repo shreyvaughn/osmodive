@@ -9,6 +9,9 @@ public enum SpeechEngine { Parakeet, Whisper }
 /// </summary>
 public sealed record SpeechModel(string Id, SpeechEngine Engine, string Url, long Size, string Sha256, bool Archive, string Folder, IReadOnlyList<string> Files)
 {
+    /// <summary>An older archive that is still good once unpacked: its SHA-256 and the one file it did not have.</summary>
+    public (string Sha256, string Without)? Earlier { get; init; }
+
     public string SizeText => $"{Size / 1_000_000} MB";
 }
 
@@ -25,7 +28,11 @@ public static class SpeechModels
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
         482_423_982, "32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775", true,
         "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
-        new[] { "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt" });
+        new[] { "encoder.int8.onnx", "encoder.int8.weights", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt" })
+    {
+        // The archive published before 2026-12-25 kept the weights inside encoder.int8.onnx. Those installs still work.
+        Earlier = ("6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714", "encoder.int8.weights"),
+    };
 
     // From https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main (lfs.oid is the file's SHA-256).
     public static readonly SpeechModel WhisperBase = new(
@@ -54,13 +61,16 @@ public static class SpeechModels
     /// <param name="read">Text of a small file by relative path, or null.</param>
     public static bool Installed(SpeechModel m, Func<string, long?> sizeOf, Func<string, string?> read)
     {
+        var mark = m.Archive ? read(Path.Combine(Home(m), Marker))?.Trim() : null;
+        var earlier = m.Earlier is { } e && mark == e.Sha256 ? e.Without : null;
         foreach (var f in m.Files)
         {
+            if (f == earlier) continue;
             var size = sizeOf(Path.Combine(Home(m), f));
             if (size is not > 0) return false;
             if (!m.Archive && size != m.Size) return false;
         }
-        return !m.Archive || read(Path.Combine(Home(m), Marker))?.Trim() == m.Sha256;
+        return !m.Archive || mark == m.Sha256 || earlier is not null;
     }
 
     /// <summary>Where a download goes on: the bytes already in the .part file, or 0 to start over.</summary>
@@ -101,8 +111,8 @@ public static class SpeechModels
         return m.Files.Contains(parts[1]) ? parts[1] : null;
     }
 
-    /// <summary>Free space needed: the download, plus the unpacked files for an archive (about 1.35 times the archive here).</summary>
-    public static long SpaceNeeded(SpeechModel m) => m.Archive ? m.Size + m.Size * 135 / 100 : m.Size;
+    /// <summary>Free space needed: the download, plus the unpacked files for an archive (about 1.37 times the archive here).</summary>
+    public static long SpaceNeeded(SpeechModel m) => m.Archive ? m.Size + m.Size * 140 / 100 : m.Size;
 
     /// <summary>Whisper's initial prompt: the app names, so it spells them right. Kept short, since Whisper reads only the last 224 tokens.</summary>
     public static string Prompt(IEnumerable<string> names, int most = 600)
