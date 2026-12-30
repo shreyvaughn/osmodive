@@ -357,7 +357,10 @@ internal sealed class Engine
     public void StepAside()
     {
         var front = Native.GetForegroundWindow();
-        if (LastApp != 0 && (front == 0 || Native.Pid(front) == Environment.ProcessId || Front.IsShell(front))) Native.Raise(LastApp);
+        var own = front != 0 && Native.Pid(front) == Environment.ProcessId;
+        if (!own && !Front.IsShell(front)) return;
+        // The last app may be closed by now. From OsmoDive's own window, take the next one instead.
+        if (!Native.Raise(LastApp) && own) Native.Raise(Front.Next());
     }
 
     /// <summary>The owner used the mouse or keyboard. While a question is open that is expected, so only Escape ends it.</summary>
@@ -529,7 +532,7 @@ internal sealed class Engine
     {
         var token = j.Token;
         for (int n = 0; n < 25 && Front.Current() is null; n++) await Task.Delay(20, token);
-        var front = Here(j) ?? throw new DiveError("No app in front.", code: "no_front_app");
+        var front = Here(j) ?? Front.Desk() ?? throw new DiveError("No app in front.", code: "no_front_app");
         if (Blocked(front)) return new Shot(front, RectD.Zero, Array.Empty<Item>(), true, 0) { Blocked = true };
         if (head is not null && await head is { } ready && ready.Front.Same(front) && (ready.HasPage || awakeWindows.Contains(front.Hwnd))) { j.Mark.Scan = ready.Ms; return ready; }
         var found = await Task.Run(() => screen.Scan(front), token);
@@ -830,7 +833,7 @@ internal sealed class Engine
             case Step.Back b: throw new Miss(NotYet($"back {b.Id}"));
             case Step.Window: throw new Miss(NotYet("window"));
         }
-        var home = Here(j) ?? throw new DiveError("No app in front.", code: "no_front_app");
+        var home = Here(j) ?? Front.Desk() ?? throw new DiveError("No app in front.", code: "no_front_app");
         // The list came from another window, so it needs a new look.
         if (shot is not null && !shot.Front.Same(home)) return null;
         Phase = Phase.Acting;

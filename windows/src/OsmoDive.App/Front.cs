@@ -28,6 +28,26 @@ internal sealed record Front(nint Hwnd, int Pid, int AppPid, string Exe, string 
     /// <summary>Like <see cref="Current"/>, but a shell surface counts. For steps that open one on purpose, such as the notification panel.</summary>
     public static Front? CurrentAny() => Of(Native.GetForegroundWindow(), shell: true);
 
+    /// <summary>The desktop. It always exists, so a request made with no app in front can still open one.</summary>
+    public static Front? Desk() => Of(Native.GetShellWindow(), shell: true);
+
+    /// <summary>The top app window that is on screen, apart from OsmoDive's own and the shell, or 0.</summary>
+    public static nint Next()
+    {
+        nint found = 0;
+        Native.EnumWindows((h, _) =>
+        {
+            try
+            {
+                var tool = ((long)Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE) & Native.WS_EX_TOOLWINDOW) != 0;
+                if (!tool && !Native.IsIconic(h) && Native.Title(h).Length > 0 && Of(h) is not null) found = h;
+            }
+            catch (Exception e) { Native.Log("next window", e); }
+            return found == 0;
+        }, 0);
+        return found;
+    }
+
     /// <summary>
     /// True for the taskbar, the tray and its overflow, task view, Start, search, the action centre and other shell
     /// surfaces, and for invisible or cloaked windows. None of them is an app to control or return to.

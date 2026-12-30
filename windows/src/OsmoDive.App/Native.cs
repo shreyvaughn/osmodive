@@ -53,6 +53,7 @@ internal static class Native
     // ---- Windows -----------------------------------------------------------------------------------------------
 
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern nint GetShellWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool AllowSetForegroundWindow(uint pid);
     public const uint ASFW_ANY = 0xFFFFFFFF;

@@ -318,7 +318,7 @@ private final class NoBrain: Brain {
 
     /// Dive's own window is never the thing to control.
     private func stepAside() {
-        if NSApp.isActive, let app = lastApp ?? Front.behind() {
+        if NSApp.isActive, let app = lastApp.flatMap({ $0.isTerminated ? nil : $0 }) ?? Front.behind() {
             if #available(macOS 14, *) { NSApp.yieldActivation(to: app) }
             app.activate()
         }
@@ -995,6 +995,13 @@ private final class NoBrain: Brain {
         }
         return job.home
     }
+    /// No other app is in front: OsmoDive's own window, or none. Takes the nearest app behind, then Finder, which always
+    /// runs, so "open Notes" works from there too.
+    private func nearest() -> Front? {
+        guard let a = Front.behind() ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return nil }
+        settle(in: Front(pid: a.processIdentifier, name: a.localizedName ?? "App", bundle: a.bundleIdentifier ?? ""))
+        return job.home
+    }
     private func settle(in f: Front) { job.home = f; if let w = f.window { job.windows[f.pid] = w } }
 
     /// Puts this request's window in front again after another request used the Mac. Call it with the hands taken.
@@ -1181,7 +1188,7 @@ private final class NoBrain: Brain {
             panel = nil
         }
         try await reclaim()
-        guard let front = await here() else { throw DiveError("No app in front.", code: "no_front_app") }
+        guard let front = await here() ?? nearest() else { throw DiveError("No app in front.", code: "no_front_app") }
         if let shot = await early?.value, shot.pid == front.pid, shot.hasPage || awake.contains(front.pid) { mark.scan = shot.ms; return shot }
         var found = await screen.scan(front)
         // A window that is still loading lists only its menu bar. Planning from that ends the request too early.
@@ -1570,7 +1577,7 @@ private final class NoBrain: Brain {
         }
         // Anything else can move what the picture shows.
         if case .point = step {} else { job.picture = nil }
-        guard let home = await here() else { throw DiveError("No app in front.", code: "no_front_app") }
+        guard let home = await here() ?? nearest() else { throw DiveError("No app in front.", code: "no_front_app") }
         // "Scroll down" is about what the owner sees now, also when another request is using that window.
         let glance: Bool = if case .scroll = step { shot == nil } else { false }
         if !opens, !glance, panel == nil, try await claim(home), shot != nil { return nil }
