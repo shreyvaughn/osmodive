@@ -135,7 +135,7 @@ public enum Safety {
     /// In Never ask mode a Send the owner did not ask for still asks, with who and what it goes to.
     public static func keepsQuestion(_ step: Step, target: Target?, focus: Target?, words: [String]) -> Bool {
         let sending: Bool = switch step {
-        case .click: target.map(sends) ?? false
+        case .click, .press(_, .double): target.map(sends) ?? false
         case .key(let keys): keys == ["return"] && focus.map(body) == true
         default: false
         }
@@ -171,6 +171,29 @@ public enum Safety {
         return .confirm(ask + " " + detail)
     }
 
+    /// Files that run something when they open. Finder can hide the ending, so this only adds to the other rules.
+    private static let runnable = #"(?i)\.(app|command|tool|sh|zsh|bash|terminal|scptd?|applescript|workflow|action|m?pkg|dmg|jar|py|shortcut)$"#
+
+    /// A double click in Finder opens the thing, so the same rule holds as for opening an app: the owner named it, or is asked.
+    public static func checkDouble(_ target: Target, bundle: String, request: String) -> Verdict {
+        let base = check(.press(1, .double), target: target, focus: nil, bundle: bundle)
+        guard base == .allow, bundle == "com.apple.finder" else { return base }
+        let label = shown(String(target.label.prefix(60)))
+        if hit(guardedApps, target.label) || hit(runnable, target.label) { return .confirm("Open “\(label)”?") }
+        let said = " " + Router.key(request) + " ", name = target.label.trimmingCharacters(in: .whitespaces)
+        let named = [name, (name as NSString).deletingPathExtension].map(Router.key).contains { !$0.isEmpty && said.contains(" " + $0 + " ") }
+        return named ? .allow : .confirm("Open “\(label)”? You did not name it.")
+    }
+
+    /// Letting go can move a file, change an order or send something, and no rule can tell which. So the owner sees both ends of every drag.
+    public static func checkDrag(_ what: Target, to place: Target) -> Verdict {
+        func name(_ t: Target) -> String { t.label.isEmpty ? "a \(t.role) with no name" : "“\(shown(String(t.label.prefix(60))))”" }
+        return .confirm("Drag \(name(what)) to \(name(place))?")
+    }
+
+    /// Menus, password fields and the window's own buttons are never held or dropped on.
+    public static func drags(_ target: Target) -> Bool { !["menu", "menuitem", "password", "window button"].contains(target.role) }
+
     /// `focus` is the field that has the keyboard, when known.
     public static func check(_ step: Step, target: Target?, focus: Target?, bundle: String) -> Verdict {
         switch step {
@@ -179,6 +202,13 @@ public enum Safety {
             if target.label.isEmpty { return .confirm("Click a \(target.role) with no name?") }
             let ask = risky(target.label) || (runsCode(bundle) && runs(target.label))
             return ask ? .confirm("Click “\(shown(String(target.label.prefix(60))))”?") : .allow
+        case .press(let n, .double): return check(.click(n), target: target, focus: focus, bundle: bundle)
+        case .press(_, .right):
+            guard let target else { return .deny("That control is gone.") }
+            // It only opens a menu, and every item of that menu is checked on its own. Some terminals paste instead.
+            if runsCode(bundle) { return .confirm("Right-click here? In some apps that pastes.") }
+            return target.label.isEmpty ? .confirm("Right-click a \(target.role) with no name?") : .allow
+        case .drag: return .confirm("Drag this?")
         case .point(_, _, let name):
             // The AI chose the name from a picture, so what macOS knows about that place counts as well.
             let names = [name, target?.label ?? ""]

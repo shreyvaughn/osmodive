@@ -64,7 +64,7 @@ final class LocalDictation: SpeechSource {
         buffer.shouldReportPartialResults = true
         buffer.requiresOnDeviceRecognition = true
         buffer.taskHint = .dictation
-        buffer.contextualStrings = ["click", "double click", "scroll down", "scroll up", "press command", "next tab"]
+        buffer.contextualStrings = ["click", "double click", "right click", "drag", "scroll down", "scroll up", "press command", "next tab"]
         request = buffer
         let id = UUID()
         ticket = id

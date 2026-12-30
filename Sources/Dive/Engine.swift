@@ -81,6 +81,8 @@ private final class NoBrain: Brain {
     @Published private(set) var rows: [Row] = []
     /// There is one mouse and one keyboard. Requests think at the same time and take turns here.
     private var hands: Int?, lastHands: Int?, wanting = 0
+    /// The control whose context menu was opened last, to open that menu again when a click on Yes closed it.
+    private var lastMenu: (item: Item, pid: pid_t, at: ContinuousClock.Instant)?
     /// A quick AI session for the third request. The first two use `fast` and `spare`.
     private var extra: Brain?
 
@@ -1000,6 +1002,8 @@ private final class NoBrain: Brain {
     /// Puts this request's window in front again after another request used the Mac. Call it with the hands taken.
     private func bring(_ f: Front) async throws {
         if panel != nil || (lastHands == job.id && Front.current()?.pid == f.pid) { return }
+        // Raising a window would close the menu this request is about.
+        if jobs.count < 2, Front.current()?.pid == f.pid, await screen.menuOpen(f.pid) { lastHands = job.id; return }
         guard NSRunningApplication(processIdentifier: f.pid) != nil else { throw Miss("\(f.name) is closed.") }
         if f.window != nil, await !screen.exists(f) {
             var new = f; new.window = await screen.focused(f.pid); job.windows[f.pid] = nil
@@ -1085,8 +1089,11 @@ private final class NoBrain: Brain {
                 try await gate(.click(1), hit.target, nil, front.bundle)
             }
             try Task.checkCancellation()
-            try Input.click(Input.pointer, count: count, right: right)
+            let place = Input.pointer
+            try Input.click(place, count: count, right: right)
             mark.acted(since: job.released)
+            // The next request may be about this menu.
+            if right { lastMenu = nil; _ = try await menuOpened(place, front.pid) }
             await follow()
             return log()
         case .clickLabel(let label):
@@ -1097,6 +1104,15 @@ private final class NoBrain: Brain {
                 return log()
             }
             return try await plan(text, shot)
+        case .pressLabel(let label, let kind):
+            let shot = try await look(early)
+            if shot.complete, let i = Router.find(label, in: shot.targets) {
+                mark.lane = "instant"
+                _ = try await perform(.press(i + 1, kind), in: shot)
+                return log()
+            }
+            // "Right click this file and rename it" is for the AI, below.
+            early = nil
         case nil: break
         }
         if job.after.isEmpty, let g = ahead.guess, g.key == text.searchKey, await here()?.pid == g.shot.pid { return try await plan(text, g.shot, did: ahead.did, guess: g) }
@@ -1361,11 +1377,20 @@ private final class NoBrain: Brain {
                         continue
                     }
                     shot = now; rescanned = true; moved = false; expect = { _ in false }
-                    step = if case .type(_, let text) = step { .type(i + 1, text) } else { .click(i + 1) }
+                    step = switch step {
+                    case .type(_, let text): .type(i + 1, text)
+                    case .press(_, let kind): .press(i + 1, kind)
+                    default: .click(i + 1)
+                    }
                 } else if rescanned {
                     // Numbers from this turn's list hold only where the new screen still has the same control.
-                    let n: Int? = switch step { case .click(let n): n; case .type(let n?, _): n; default: nil }
-                    if let n, !(given.indices.contains(n - 1) && shot.targets.indices.contains(n - 1) && given[n - 1].role == shot.targets[n - 1].role && given[n - 1].label == shot.targets[n - 1].label) {
+                    let used: [Int] = switch step {
+                    case .click(let n), .press(let n, _): [n]
+                    case .type(let n?, _): [n]
+                    case .drag(let a, let b): [a, b]
+                    default: []
+                    }
+                    if !used.allSatisfy({ n in given.indices.contains(n - 1) && shot.targets.indices.contains(n - 1) && given[n - 1].role == shot.targets[n - 1].role && given[n - 1].label == shot.targets[n - 1].label }) {
                         again = true
                         continue
                     }
@@ -1375,13 +1400,13 @@ private final class NoBrain: Brain {
                 let askedToSend = job.owner.map(Safety.askedToSend) ?? (Safety.askedToSend(request) || Safety.askedToSend(job.earlier))
                 if rescanned, !askedToSend {
                     let sends: Bool = switch step {
-                    case .click(let n): shot.targets.indices.contains(n - 1) && Safety.sends(shot.targets[n - 1])
+                    case .click(let n), .press(let n, .double): shot.targets.indices.contains(n - 1) && Safety.sends(shot.targets[n - 1])
                     case .key(["return"]): await screen.focus(shot.pid).map(Safety.body) ?? false
                     default: false
                     }
                     if sends { history.append("stopped before sending: the owner did not ask to send, so it stays a draft"); ended = true; continue }
                 }
-                if case .click(let n) = step, shot.targets.indices.contains(n - 1), !Step.names(line, shot.targets[n - 1], among: shot.targets) {
+                if let n = Step.misnamed(line, step, among: shot.targets) {
                     mark.mismatched += 1
                     history.append("stopped: control \(n) did not have the name you gave")
                     again = true
@@ -1511,12 +1536,12 @@ private final class NoBrain: Brain {
 
     // MARK: acting
 
-    private func gate(_ step: Step, _ target: Target?, _ focus: Target?, _ bundle: String, detail: String? = nil) async throws {
+    private func gate(_ step: Step, _ target: Target?, _ focus: Target?, _ bundle: String, detail: String? = nil, verdict given: Verdict? = nil) async throws {
         // A click on Paste types whatever is on the clipboard, the same as the paste keys.
         if job.owner != nil, let target, VoiceGate.pastes(target) {
             throw DiveError("I did not click “\(target.label.prefix(40))” for a voice request. Say the text itself.", code: "voice_click_refused")
         }
-        let raw = Safety.check(step, target: target, focus: focus, bundle: bundle)
+        let raw = given ?? Safety.check(step, target: target, focus: focus, bundle: bundle)
         var verdict = Safety.detailed(raw, detail)
         let app = job.home?.name ?? "this app"
         // For a voice request the owner sees what it typed, such as the recipient and the message, before it sends.
@@ -1566,7 +1591,7 @@ private final class NoBrain: Brain {
         case .look, .read, .see, .windows, .note, .hard, .say, .done, .take: return nil
         case .open, .notifications, .back, .window: opens = true
         case .web(let site, let query): opens = true; page = try await door(site, query)
-        case .click, .point, .type, .key, .scroll, .glide: break
+        case .click, .press, .drag, .point, .type, .key, .scroll, .glide: break
         }
         // Anything else can move what the picture shows.
         if case .point = step {} else { job.picture = nil }
@@ -1655,6 +1680,31 @@ private final class NoBrain: Brain {
             guard try await click(it, step, front) else { return nil }
             if testing { clicked.append("\(n) \(it.target.role) \(it.target.label.prefix(60))") }
             return "clicked \(it.target.role) \(Prompt.quote(it.target.label, 50))"
+        case .press(let n, let kind):
+            let it = try item(n), name = "\(it.target.role) \(Prompt.quote(it.target.label, 50))"
+            try await gate(step, it.target, nil, front.bundle, verdict: kind == .double ? Safety.checkDouble(it.target, bundle: front.bundle, request: saidAll) : nil)
+            guard let place = try await grip(it, front) else { return nil }
+            try Task.checkCancellation(); try same(front)
+            try Input.click(place, count: kind == .double ? 2 : 1, right: kind == .right)
+            mark.acted(since: job.released)
+            if testing { clicked.append("\(kind.rawValue) \(n) \(it.target.role) \(it.target.label.prefix(60))") }
+            guard kind == .right else { return "double-clicked \(name)" }
+            lastMenu = (it, front.pid, .now)
+            return try await menuOpened(place, front.pid) ? "right-clicked \(name), and its menu is open" : "right-clicked \(name), but I found no menu, so look before you go on"
+        case .drag(let a, let b):
+            let what = try item(a), place = try item(b)
+            guard Safety.drags(what.target), Safety.drags(place.target) else { throw Miss("Menus, password fields and window buttons cannot be dragged or dropped on.") }
+            try await gate(step, what.target, nil, front.bundle, verdict: Safety.checkDrag(what.target, to: place.target))
+            // The question may have taken a while, so both ends are read again.
+            guard let from = try await grip(what, front), let to = try await grip(place, front) else { return nil }
+            guard abs(from.x - to.x) + abs(from.y - to.y) > 6 else { throw Miss("Both ends of that drag are at the same place.") }
+            mark.acted(since: job.released)
+            try await Input.drag(from, to) {
+                try Task.checkCancellation(); try self.same(front)
+                // An app that is busy with the drag may not answer. Only a clear answer that the place moved away stops it.
+                if let now = await self.screen.current(place.element), now.rect.width > 2, !now.rect.contains(to) { throw Miss("The place to drop it moved away, so I let go without dropping.") }
+            }
+            return "dragged \(what.target.role) \(Prompt.quote(what.target.label, 50)) to \(place.target.role) \(Prompt.quote(place.target.label, 50))"
         case .point(let x, let y, let name):
             guard let picture = job.picture, let place = picture.place(x, y) else { throw Miss("That place needs a new picture. Use see first.") }
             job.picture = nil
@@ -1798,8 +1848,49 @@ private final class NoBrain: Brain {
         if panel != nil, Front.current()?.pid != under { panel = nil; throw Miss("The app in front changed.") }
     }
 
-    private func click(_ it: Item, _ step: Step, _ front: Front) async throws -> Bool {
+    /// The place to hold a control, read again right before use. Nil when the control changed.
+    private func grip(_ it: Item, _ front: Front) async throws -> CGPoint? {
+        guard let now = await screen.current(it.element), now.role == it.target.role, now.label == it.target.label else { return nil }
+        let place = await screen.grip(it.element, now)
+        switch await screen.hit(it.element, at: place, pid: front.pid) {
+        case .clear: return place
+        case .covered: throw Miss("“\(it.target.label.prefix(40))” is covered by something.")
+        case .otherApp: throw Miss("Another app covers that control.")
+        }
+    }
+
+    /// Waits for the menu of a right click. Some apps have none.
+    private func menuOpened(_ place: CGPoint, _ pid: pid_t) async throws -> Bool {
+        for _ in 0..<15 {
+            try await sleepMS(40)
+            if await screen.openMenu(by: place, pid: pid) { return true }
+        }
+        return false
+    }
+
+    /// A click on Yes closes the menu the question was about. This opens it again on the same control and finds the item by its exact name.
+    private func reopened(_ it: Item, _ front: Front) async throws -> Item {
+        let gone = Miss("The menu closed before I could click “\(it.target.label.prefix(40))”. Say yes out loud next time, that keeps it open.")
+        guard let m = lastMenu, m.pid == front.pid, m.at.duration(to: .now) < .seconds(90) else { throw gone }
+        try await sleepMS(120)
+        try Task.checkCancellation(); try same(front)
+        guard let place = try await grip(m.item, front) else { throw gone }
+        try Input.click(place, right: true)
+        guard try await menuOpened(place, front.pid), let shot = await screen.scan(front) else { throw gone }
+        var found: [Item] = []
+        for item in shot.items where item.target.role == "menuitem" && item.target.label == it.target.label {
+            if await screen.inMenu(item.element, front.pid) { found.append(item) }
+        }
+        guard found.count == 1 else { throw gone }
+        return found[0]
+    }
+
+    private func click(_ item: Item, _ step: Step, _ front: Front) async throws -> Bool {
+        var it = item
+        var hangs = false
+        if it.target.role == "menuitem" { hangs = await screen.inMenu(it.element, front.pid) }
         try await gate(step, it.target, nil, front.bundle, detail: Safety.sends(it.target) ? Safety.sendDetail(await screen.fields(front.pid)) : nil)
+        if hangs, await !screen.menuOpen(front.pid) { it = try await reopened(it, front) }
         guard let now = await screen.current(it.element), now.role == it.target.role, now.label == it.target.label else { return false }
         try Task.checkCancellation(); try same(front)
         let point = CGPoint(x: now.rect.midX, y: now.rect.midY)

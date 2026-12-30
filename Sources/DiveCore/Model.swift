@@ -11,8 +11,26 @@ public struct Target: Equatable, Sendable {
     public var isField: Bool { ["field", "textarea", "search"].contains(role) }
 }
 
+/// A click that is not a plain one.
+public enum ClickKind: String, Equatable, Sendable { case right, double }
+
+/// The way a dragged thing travels. It starts and ends slowly, like a hand, so lists and folders notice it.
+public enum DragPath {
+    public static func points(_ from: CGPoint, _ to: CGPoint) -> [CGPoint] {
+        let dx = to.x - from.x, dy = to.y - from.y
+        let count = min(60, max(18, Int((dx * dx + dy * dy).squareRoot() / 12)))
+        return (1...count).map { n in
+            if n == count { return to }
+            let t = CGFloat(n) / CGFloat(count), eased = t * t * (3 - 2 * t)
+            return CGPoint(x: from.x + dx * eased, y: from.y + dy * eased)
+        }
+    }
+}
+
 public enum Step: Equatable, Sendable {
     case click(Int)
+    case press(Int, ClickKind)  // a right click or a double click
+    case drag(Int, Int)       // holds one control and lets go on another one of the same window
     case type(Int?, String)
     case key([String])
     case scroll(Int)          // lines, positive is down
@@ -67,6 +85,13 @@ public enum Step: Equatable, Sendable {
             // 0 is a control the next screen will show. It needs a name to be found by.
             if n == 0, bits.count == 1 { return nil }
             return .click(n)
+        case "rightclick", "doubleclick":
+            // The same form as click, also with 0.
+            guard case .click(let n)? = parse("click " + rest) else { return nil }
+            return .press(n, verb == "rightclick" ? .right : .double)
+        case "drag":
+            guard let d = ends(rest), d.from > 0, d.to > 0, d.from != d.to else { return nil }
+            return .drag(d.from, d.to)
         case "type":
             if rest.hasPrefix("\""), let text = unquote(rest) { return .type(nil, text) }
             let bits = rest.split(separator: " ", maxSplits: 1).map(String.init)
@@ -118,6 +143,30 @@ public enum Step: Equatable, Sendable {
         return fits(said, target, among: targets)
     }
 
+    /// The two ends of a drag: 3 "report.pdf" to 7 "Projects".
+    static func ends(_ rest: String) -> (from: Int, what: String, to: Int, place: String)? {
+        let quoted = #"("(?:[^"\\]|\\.)*")"#
+        guard let form = try? NSRegularExpression(pattern: #"^(\d{1,4})\s+"# + quoted + #"\s+to\s+(\d{1,4})\s+"# + quoted + "$"),
+              let m = form.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)) else { return nil }
+        let bits = (1...4).compactMap { Range(m.range(at: $0), in: rest).map { String(rest[$0]) } }
+        guard bits.count == 4, let from = Int(bits[0]), let what = unquote(bits[1]), let to = Int(bits[2]), let place = unquote(bits[3]) else { return nil }
+        return (from, what, to, place)
+    }
+
+    /// The first control of a step whose number and name do not belong together. Nil when every name fits.
+    public static func misnamed(_ raw: String, _ step: Step, among targets: [Target]) -> Int? {
+        func wrong(_ n: Int, _ fit: (Target) -> Bool) -> Bool { targets.indices.contains(n - 1) && !fit(targets[n - 1]) }
+        switch step {
+        case .click(let n), .press(let n, _): return wrong(n) { names(raw, $0, among: targets) } ? n : nil
+        case .drag(let a, let b):
+            let rest = raw.trimmingCharacters(in: .whitespaces).dropFirst("drag".count).trimmingCharacters(in: .whitespaces)
+            guard let said = ends(rest) else { return a }
+            if wrong(a, { $0.label.isEmpty || fits(said.what, $0, among: targets) }) { return a }
+            return wrong(b) { $0.label.isEmpty || fits(said.place, $0, among: targets) } ? b : nil
+        default: return nil
+        }
+    }
+
     /// A said name fits a control when it is the start of its label. The list shows the role first, so "row Anna Lee" fits too.
     /// `among` is the whole list: a name that is exactly another control's name means that control.
     static func fits(_ said: String, _ target: Target, among targets: [Target] = []) -> Bool {
@@ -136,7 +185,7 @@ public enum Step: Equatable, Sendable {
         guard bits.count == 3, bits[1] == "0" else { return nil }
         let name: String?
         switch bits[0].lowercased() {
-        case "click": name = unquote(bits[2])
+        case "click", "rightclick", "doubleclick": name = unquote(bits[2])
         case "type": name = pair(bits[2])?.0
         default: return nil
         }
@@ -276,12 +325,15 @@ public enum Prompt {
     public static let system = """
     You control a Mac for its owner. You get the front app, a numbered list of visible controls, and the owner's spoken request.
     Output only step lines, one per line, no prose:
-    click N "label" | type N "text" | key cmd+s | scroll down 9 | scroll down end | scroll down slowly | notifications | back 12 | take 12 | open AppName | web wikipedia "search words" | look | read | windows | window 2 | see | see screen | point 640 210 "red play button" | note "text" | hard | say "short answer" | done
+    click N "label" | rightclick N "label" | doubleclick N "label" | drag N "label" to N "label" | type N "text" | key cmd+s | scroll down 9 | scroll down end | scroll down slowly | notifications | back 12 | take 12 | open AppName | web wikipedia "search words" | look | read | windows | window 2 | see | see screen | point 640 210 "red play button" | note "text" | hard | say "short answer" | done
     Rules:
     - Start with the first step. Never explain or think in the output.
     - Use only numbers from the list, or 0 as below. After click N, copy the first words of that control's label in quotes. Give every step you can already see, in order, then end with done or look.
     - End every reply with done, look, read, see, windows or hard. A reply that ends on any other step costs the owner a whole extra turn.
     - When your steps do the whole request, such as a click on the place or sidebar row the owner named or the last key of a sum, end with done: the screen will show it. Write all steps on separate lines.
+    - rightclick N "label" opens the context menu of that control. Its items join the list, so write look next, or go on with click 0 "Rename" when you are sure of the item's name. Use it when the owner says right click, or when only that menu has what they want.
+    - doubleclick N "label" opens a file or folder, or does what the owner calls a double click. One click on a file only selects it.
+    - drag N "report.pdf" to N "Projects" holds the first control, moves it and lets go on the second. Both must be in this list, in the same window. If one is not, scroll or look first. The owner is asked before each drag, so use it only when they ask to drag, drop or move something. After it, write look when more is to do, else done. It cannot reach another app or window: say that it only works inside one window.
     - On a keypad or on-screen keyboard, click one key per character, left to right, repeating keys as needed.
     - Use look when the next control is not listed yet because an earlier step will change the screen. When you are sure of its name (Reply in Mail opens Message Body, Calculator has its keys), go on with 0 as its number instead: type 0 "Message Body" "text", click 0 "Send". It is found by that name after the change. If it is not there, you get a new turn. Plan the whole request this way, ending with click 0 "Send" then done when the owner asked to send, reply or forward. "Write an email to X saying Y" ends at the filled draft.
     - Never type into a window, sheet, pane or chat that an earlier step in the same reply opened or switched to (open, web, Reply, Compose, New Message, Add event, another chat or channel) by a number from this list. Its field is not in this list yet: use type 0 with the field's name when you are sure of it, else write look right after the step that opens it.
