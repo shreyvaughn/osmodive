@@ -64,7 +64,84 @@ actor Screen {
     ]
     private let system = AXUIElementCreateSystemWide()
 
+    /// The menu a right click opened, as long as it shows. Long lists are read by their rows only, so a scan would miss it there.
+    private var menu: (pid: pid_t, node: AXUIElement)?
+
     init() { AXUIElementSetMessagingTimeout(system, 0.25) }
+
+    /// A control's kind in the list. Files on the desktop and in Finder's icon view are pictures with a name.
+    private static func kind(_ role: String, _ v: [AnyObject?], finder: Bool) -> String? {
+        if let known = kinds[role] { return known }
+        if (v[1] as? String)?.hasPrefix("AXNotificationCenter") == true { return "notification" }
+        let named = [v[2], v[3]].contains { ($0 as? String)?.trimmed.isEmpty == false }
+        return finder && role == kAXImageRole && named ? "file" : nil
+    }
+
+    /// Finds the menu that just opened at a click, whichever way it hangs. True once it is there.
+    func openMenu(by point: CGPoint, pid: pid_t) -> Bool {
+        for (x, y) in [(14.0, 14.0), (14.0, -14.0), (-14.0, 14.0), (-14.0, -14.0)] {
+            if let found = menuNode(at: CGPoint(x: point.x + x, y: point.y + y), pid) { menu = (pid, found); return true }
+        }
+        return false
+    }
+
+    /// Whether the menu of the last right click still shows.
+    func menuOpen(_ pid: pid_t) -> Bool {
+        guard let m = menu, m.pid == pid else { return false }
+        if let box = rect(read(m.node, [kAXPositionAttribute, kAXSizeAttribute]), 0), box.width > 2, box.height > 2 {
+            for y in [box.minY + 12, box.midY, box.maxY - 12] {
+                if let found = menuNode(at: CGPoint(x: box.minX + 14, y: y), pid), CFEqual(found, m.node) { return true }
+            }
+        }
+        menu = nil
+        return false
+    }
+
+    /// Whether a control sits in that menu or in one that opened from it.
+    func inMenu(_ node: AXUIElement, _ pid: pid_t) -> Bool {
+        guard menuOpen(pid), let m = menu else { return false }
+        var walk = node
+        for _ in 0..<8 {
+            if CFEqual(walk, m.node) { return true }
+            guard let up = element(walk, kAXParentAttribute) else { return false }
+            walk = up
+        }
+        return false
+    }
+
+    private func menuNode(at point: CGPoint, _ pid: pid_t) -> AXUIElement? {
+        var found: AXUIElement?, owner: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &found) == .success, var walk = found,
+              AXUIElementGetPid(walk, &owner) == .success, owner == pid else { return nil }
+        for _ in 0..<6 {
+            if copy(walk, kAXRoleAttribute) as? String == kAXMenuRole { return walk }
+            guard let up = element(walk, kAXParentAttribute) else { return nil }
+            walk = up
+        }
+        return nil
+    }
+
+    /// Where to hold a control. The empty part of a list row selects instead of dragging, so a row is held by its icon or its name.
+    func grip(_ node: AXUIElement, _ target: Target) -> CGPoint {
+        let box = target.rect, middle = CGPoint(x: box.midX, y: box.midY)
+        // The name of a file stands below its picture.
+        if target.role == "file" { return CGPoint(x: box.midX, y: box.minY + box.height * 0.4) }
+        guard target.role == "row" else { return middle }
+        // A button or link in the row would do something of its own.
+        let own: Set<String> = [kAXButtonRole, kAXCheckBoxRole, kAXMenuButtonRole, kAXPopUpButtonRole, kAXDisclosureTriangleRole, "AXLink"]
+        var queue = children(node), i = 0, name: CGPoint?
+        while i < queue.count, i < 40 {
+            let v = read(queue[i], [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute])
+            i += 1
+            guard let role = v[0] as? String, !own.contains(role) else { continue }
+            if let r = rect(v, 1), r.width > 2, r.height > 2, box.contains(CGPoint(x: r.midX, y: r.midY)) {
+                if role == kAXImageRole { return CGPoint(x: r.midX, y: r.midY) }
+                if name == nil, role == kAXStaticTextRole || role == kAXTextFieldRole { name = CGPoint(x: r.minX + min(r.width / 2, 14), y: r.midY) }
+            }
+            queue += (v[3] as? [AXUIElement] ?? []).prefix(20)
+        }
+        return name ?? middle
+    }
 
     static func isBrowser(_ bundle: String) -> Bool {
         bundle.range(of: #"^(com\.brave\.Browser|com\.google\.Chrome|org\.chromium|com\.microsoft\.edgemac|com\.vivaldi|com\.operasoftware|company\.thebrowser|ai\.perplexity\.comet)"#, options: .regularExpression) != nil
@@ -178,6 +255,10 @@ actor Screen {
         guard let window = window(front) else { return nil }
         let frame = rect(read(window, [kAXPositionAttribute, kAXSizeAttribute]), 0) ?? .infinite
         var queue: [(AXUIElement, Bool, Int?)] = [(window, true, nil)]
+        // An open context menu comes first: it is what the next step is about.
+        let hanging = menuOpen(front.pid) ? menu?.node : nil
+        if let hanging { queue.insert((hanging, false, nil), at: 0) }
+        let finder = front.bundle == "com.apple.finder"
         if let bar = element(app, kAXMenuBarAttribute) {
             for item in children(bar).dropFirst() {
                 queue.append((item, false, nil))
@@ -192,9 +273,16 @@ actor Screen {
             index += 1
             let v = read(node, Self.keys)
             guard let role = v[0] as? String else { continue }
+            if let hanging, index > 1, role == kAXMenuRole, CFEqual(node, hanging) { continue }
             let box = rect(v, 5)
             if inWindow, index > 1, let box, box.width > 0, box.height > 0, !box.intersects(frame), role != kAXMenuRole, role != kAXSheetRole { continue }
-            if let kind = Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : nil), let box, box.width > 2, box.height > 2, (v[4] as? Bool) != false {
+            // The picture in a list row is part of that row, and the one in a button is part of the button.
+            var kind = Self.kind(role, v, finder: finder)
+            if kind == "file" {
+                let parent = element(node, kAXParentAttribute)
+                if row != nil || parent.flatMap({ copy($0, kAXRoleAttribute) as? String }) == kAXButtonRole { kind = nil }
+            }
+            if let kind, let box, box.width > 2, box.height > 2, (v[4] as? Bool) != false {
                 items.append(Item(target: target(node, role: role, kind: kind, values: v, box: box), element: node, row: row))
                 if kind == "row" { row = items.count - 1 }
             }
@@ -226,7 +314,9 @@ actor Screen {
     func current(_ node: AXUIElement) -> Target? {
         let v = read(node, Self.keys)
         guard let role = v[0] as? String else { return nil }
-        return target(node, role: role, kind: Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : role), values: v, box: rect(v, 5) ?? .zero)
+        var pid: pid_t = 0
+        let finder = role == kAXImageRole && AXUIElementGetPid(node, &pid) == .success && NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.finder"
+        return target(node, role: role, kind: Self.kind(role, v, finder: finder) ?? role, values: v, box: rect(v, 5) ?? .zero)
     }
 
     enum Hit { case clear, covered, otherApp }

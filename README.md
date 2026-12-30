@@ -107,6 +107,7 @@ With ElevenLabs, or a server that is not on this Mac, the text OsmoDive speaks g
 - **Your own shortcut:** in the OsmoDive window, open "Listening" and press "Record", then the keys you want. It can be right Option, right Command, right Control, the Globe key, an F-key, or a key with modifiers such as Control+Option+Space. Holding and tapping twice work the same with each. "Reset" brings back right Option. OsmoDive refuses keys you type with and common shortcuts such as Command+C, and says why. It cannot always tell that another app uses the same keys. If both react, pick another one.
 - **Point:** say "this" or "here" with the pointer on something, or look at it with eye tracking on.
 - **Eye tracking (experimental):** rough, an area of the screen rather than a point. Press "Set up again" and follow the dots for about 40 seconds. It then learns from where you click. "Show a ring where I look" shows its guess.
+- **Right click, double click and drag:** "right click report.pdf and rename it", "double click Projects", "drag report.pdf into Projects". Dragging works inside one window and asks before every drag, unless "Never ask" is on. "Stop" on the way lets go without dropping.
 - **Windows by place:** "close the app above Claude", "go to the window on the left". It works from the places of your open windows and needs no picture.
 - **Look at pictures:** off at first. Needs macOS 14 or later. Switch it on for images, charts, drawings and buttons without a name. The AI gets one picture of the app in use, inside the area of its window, or of the whole screen. The AI chooses which, and is told to ask only when a request needs it. A request can use up to eight. Names stay the default, because they are faster and more exact.
 - **Long jobs:** one request can take up to 60 rounds or 20 minutes. It looks at the screen after each round and keeps notes between apps.
@@ -149,6 +150,7 @@ These run at once, with no AI call. Risky keys still wait for your Yes in "Ask b
 - "Search YouTube for jazz", "search Coldplay on Spotify", "google weather", "open wikipedia": opens the site or its search. Also works for Google, Instagram, Reddit, GitHub, Amazon, LinkedIn, X, TikTok, Facebook, Gmail and Maps.
 - "Type hello world": types the words where the cursor is.
 - "Click", "double click", "right click": clicks where the pointer is.
+- "Right click Downloads", "double click Projects": right-clicks or double-clicks the control with that name, when only one has it. Otherwise the AI picks.
 - "Click Save", "press Send", "choose Settings": clicks the control with that name, when only one has it. Otherwise the AI picks.
 
 ## Local models

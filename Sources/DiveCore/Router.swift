@@ -5,6 +5,7 @@ import Foundation
 public enum Local: Equatable, Sendable {
     case steps([Step])
     case clickLabel(String)
+    case pressLabel(String, ClickKind)
     case clickPointer(count: Int, right: Bool)
     case stop
 }
@@ -87,6 +88,7 @@ public struct Router {
         (["Search YouTube for jazz", "search Coldplay on Spotify", "google weather", "open wikipedia"], "opens the site or its search. Also works for Google, Instagram, Reddit, GitHub, Amazon, LinkedIn, X, TikTok, Facebook, Gmail and Maps"),
         (["Type hello world"], "types the words where the cursor is"),
         (["Click", "double click", "right click"], "clicks where the pointer is"),
+        (["Right click Downloads", "double click Projects"], "right-clicks or double-clicks the control with that name, when only one has it. Otherwise the AI picks"),
         (["Click Save", "press Send", "choose Settings"], "clicks the control with that name, when only one has it. Otherwise the AI picks"),
     ]
 
@@ -143,9 +145,13 @@ public struct Router {
         }
         switch low {
         case "click", "click here", "click it", "click that", "click this", "click on this", "click on that", "click there": return .clickPointer(count: 1, right: false)
-        case "double click", "double-click": return .clickPointer(count: 2, right: false)
-        case "right click", "right-click": return .clickPointer(count: 1, right: true)
         default: break
+        }
+        if let m = low.range(of: #"^(right|double)[ -]click\b"#, options: .regularExpression) {
+            let right = low.hasPrefix("right")
+            let label = Self.strip(String(text.dropFirst(low.distance(from: low.startIndex, to: m.upperBound))).trimmingCharacters(in: .whitespaces), #"(?i)^on\s+"#)
+            if ["", "here", "there", "it", "this", "that"].contains(label.lowercased()) { return .clickPointer(count: right ? 1 : 2, right: right) }
+            return .pressLabel(label, right ? .right : .double)
         }
         for verb in ["click on", "click", "tap", "press", "hit", "choose", "select"] {
             if let label = rest(verb) { return .clickLabel(label) }

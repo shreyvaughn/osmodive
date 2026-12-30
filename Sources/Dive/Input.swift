@@ -32,6 +32,54 @@ enum Input {
         }
     }
 
+    /// Holds the left button at `from`, moves to `to` like a hand and lets go there. `stillOK` runs before the button goes down and again before it comes up.
+    /// Whatever stops it on the way, the button never stays down: Escape ends the drag, and the button comes up where it started.
+    @MainActor static func drag(_ from: CGPoint, _ to: CGPoint, stillOK: @MainActor () async throws -> Void) async throws {
+        var last = from
+        func mouse(_ type: CGEventType, _ p: CGPoint) throws {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
+            e?.flags = []
+            if type != .mouseMoved { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
+            e?.setIntegerValueField(.mouseEventDeltaX, value: Int64((p.x - last.x).rounded()))
+            e?.setIntegerValueField(.mouseEventDeltaY, value: Int64((p.y - last.y).rounded()))
+            try post(e)
+            last = p
+        }
+        try mouse(.mouseMoved, from)
+        try await sleepMS(40)
+        try await stillOK()
+        try mouse(.leftMouseDown, from)
+        do {
+            // Some lists pick a thing up only after a short hold.
+            try await sleepMS(180)
+            for p in DragPath.points(from, to) {
+                try Task.checkCancellation()
+                try mouse(.leftMouseDragged, p)
+                try await sleepMS(12)
+            }
+            // The place under the pointer needs a moment, and small moves, to see what is coming.
+            for x in [1.0, 0, 1, 0] {
+                try mouse(.leftMouseDragged, CGPoint(x: to.x + x, y: to.y))
+                try await sleepMS(80)
+            }
+            try await stillOK()
+            try Task.checkCancellation()
+            try mouse(.leftMouseUp, to)
+        } catch {
+            try? key(["escape"])
+            await pause(60)
+            try? mouse(.leftMouseDragged, from)
+            await pause(30)
+            try? mouse(.leftMouseUp, from)
+            throw error
+        }
+    }
+
+    /// A wait that a stopped request does not cut short.
+    private static func pause(_ milliseconds: Int) async {
+        await Task.detached { _ = try? await Task.sleep(for: .milliseconds(milliseconds)) }.value
+    }
+
     @MainActor static func key(_ keys: [String]) throws {
         guard let last = keys.last, let code = Keys.codes[last] else { throw DiveError("Unknown key.", code: "unknown_key") }
         let map: [String: CGEventFlags] = ["cmd": .maskCommand, "ctrl": .maskControl, "option": .maskAlternate, "shift": .maskShift, "fn": .maskSecondaryFn]
