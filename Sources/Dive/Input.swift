@@ -43,7 +43,7 @@ enum Input {
     }
 
     /// Small groups keep typing fast and let a stop land between them.
-    static func type(_ text: String, to pid: pid_t? = nil, stillOK: () throws -> Void) async throws {
+    static func type(_ text: String, to pid: pid_t? = nil, stillOK: () async throws -> Void) async throws {
         var group: [UInt16] = []
         func flush() throws {
             guard !group.isEmpty else { return }
@@ -54,10 +54,10 @@ enum Input {
         }
         for c in text {
             let units = Array(String(c).utf16)
-            if group.count + units.count > 16 { try stillOK(); try flush(); try await sleepMS(4) }
+            if group.count + units.count > 16 { try await stillOK(); try flush(); try await sleepMS(4) }
             group += units
         }
-        try stillOK()
+        try await stillOK()
         try flush()
     }
 

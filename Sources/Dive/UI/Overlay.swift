@@ -40,7 +40,7 @@ struct Overlay: View {
             .accessibilityAddTraits(.updatesFrequently)
             trailing
         }
-        .padding(.leading, 14).padding(.trailing, state.phase == .question || state.phase == .working ? 10 : 18).padding(.vertical, 11)
+        .padding(.leading, 14).padding(.trailing, state.phase == .question || (state.phase == .working && !state.typing) ? 10 : 18).padding(.vertical, 11)
         .frame(minHeight: 52)
         .glassCard(22, legible: true)
         .animation(still ? nil : .spring(response: 0.32, dampingFraction: 0.86), value: state)
@@ -54,17 +54,17 @@ struct Overlay: View {
                 Button("No") { reply(false) }.buttonStyle(HUDButton(primary: false)).accessibilityHint("Escape also says no")
                 Button("Yes") { reply(true) }.buttonStyle(HUDButton(primary: true))
             }
-        case .working:
+        case .working where !state.typing:
             // Not a button: while work runs the overlay lets clicks through, so OsmoDive's own clicks reach the app
             // under it. A click here still lands on the Mac and stops the work, as any click or key press does.
             HStack(spacing: 6) {
                 Text("Stop").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                Keycap("esc")
+                Keycap(state.stopKey)
             }
             .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 4)
             .background(Color.primary.opacity(0.06), in: Capsule())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Press Escape, any key or click to stop")
+            .accessibilityLabel(state.stopKey == "esc" ? "Press Escape, any key or click to stop" : "To stop, open the type bar: \(state.stopKey)")
         default: EmptyView()
         }
     }
@@ -150,14 +150,15 @@ private struct Spinner: View {
 }
 
 /// The overlay never becomes the key window, so system button styles would look switched off. These look the same always.
-private struct HUDButton: ButtonStyle {
+struct HUDButton: ButtonStyle {
     let primary: Bool
+    var tint = Color.dive
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(primary ? Color.white : Color.primary)
             .frame(minWidth: 52).padding(.horizontal, 12).padding(.vertical, 7)
-            .background(primary ? AnyShapeStyle(Color.dive) : AnyShapeStyle(Color.primary.opacity(0.1)), in: Capsule())
+            .background(primary ? AnyShapeStyle(tint) : AnyShapeStyle(Color.primary.opacity(0.1)), in: Capsule())
             .opacity(configuration.isPressed ? 0.75 : 1)
             .contentShape(Capsule())
     }

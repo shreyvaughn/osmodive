@@ -186,6 +186,8 @@ import DiveCore
     /// Down or up, and when.
     var onPress: (Bool, Double) -> Void = { _, _ in }
     private var ref: EventHotKeyRef?, handler: EventHandlerRef?, id: UInt32 = 0
+    /// One count for every HotKey: macOS hands each press to all of them, and the number says whose it is.
+    private static var last: UInt32 = 0
     var active: Bool { ref != nil }
 
     /// Registers the new keys, then lets go of the old ones. If macOS refuses, the old ones stay and the reason comes back.
@@ -197,12 +199,13 @@ import DiveCore
         let carbon = [(TalkShortcut.Modifiers.command, cmdKey), (.shift, shiftKey), (.option, optionKey), (.control, controlKey)].reduce(0) { $0 | (m.contains($1.0) ? $1.1 : 0) }
         // The same keys cannot be registered twice.
         if registered.map({ $0 == (code, m) }) == true { return nil }
-        let status = RegisterEventHotKey(UInt32(code), UInt32(carbon), EventHotKeyID(signature: 0x4F534D4F, id: id + 1), GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &new)
+        let status = RegisterEventHotKey(UInt32(code), UInt32(carbon), EventHotKeyID(signature: 0x4F534D4F, id: Self.last + 1), GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &new)
         guard status == noErr, let new else {
             return status == eventHotKeyExistsErr ? "Another app already uses \(shortcut.name)." : "macOS did not accept \(shortcut.name) (error \(status))."
         }
         remove()
-        ref = new; id += 1; registered = (code, m)
+        Self.last += 1
+        ref = new; id = Self.last; registered = (code, m)
         return nil
     }
     private var registered: (UInt16, TalkShortcut.Modifiers)?
@@ -221,9 +224,13 @@ import DiveCore
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &which)
             let down = GetEventKind(event) == UInt32(kEventHotKeyPressed), at = GetEventTime(event), number = which.id
             let key = Unmanaged<HotKey>.fromOpaque(me).takeUnretainedValue()
-            // macOS calls this on the main thread. An event of a shortcut that was just replaced is dropped.
-            MainActor.assumeIsolated { if key.active, number == key.id { key.onPress(down, at) } }
-            return noErr
+            // macOS calls this on the main thread. An event of a shortcut that was just replaced is dropped, and one of
+            // another HotKey is passed on to it.
+            return MainActor.assumeIsolated {
+                guard key.active, number == key.id else { return OSStatus(eventNotHandledErr) }
+                key.onPress(down, at)
+                return noErr
+            }
         }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 }

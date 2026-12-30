@@ -194,6 +194,8 @@ private struct HomePage<M: DiveModel>: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Hold \(shortcut.name) and speak")
                 Text("Let go to send. Click anything or press a key to stop.").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text(engine.typeKey.map { "Or press \($0) to type. To stop from a remote screen, press it and click Stop." }
+                     ?? "Or choose Type a Request in the menu bar. To stop from a remote screen, choose it and click Stop.").font(.system(size: 13)).foregroundStyle(.secondary)
             }
         }
         UsageNotice()
