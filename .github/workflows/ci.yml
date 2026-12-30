@@ -71,11 +71,23 @@ jobs:
       - name: Parakeet model from SpeechModels.cs
         id: model
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $src = Get-Content -Raw src/OsmoDive.Core/SpeechModels.cs
           $sha = [regex]::Match($src, '"([0-9a-f]{64})", true').Groups[1].Value
           $url = [regex]::Match($src, '"(https://github\.com/k2-fsa/[^"]+parakeet[^"]+\.tar\.bz2)"').Groups[1].Value
           if (-not $sha -or -not $url) { throw "Could not read the Parakeet model from SpeechModels.cs" }
+          # The cache would hide a file replaced upstream, so ask GitHub what the download is today.
+          $head = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $rel = Invoke-RestMethod -Headers $head https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/asr-models
+          $page = 1
+          do {
+            $assets = Invoke-RestMethod -Headers $head "https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/$($rel.id)/assets?per_page=100&page=$page"
+            $asset = $assets | Where-Object browser_download_url -eq $url
+            $page++
+          } while (-not $asset -and $assets.Count -eq 100)
+          if ($asset.digest -ne "sha256:$sha") { throw "The upstream Parakeet file changed: $($asset.digest), SpeechModels.cs pins $sha" }
           "sha=$sha" >> $env:GITHUB_OUTPUT
           "url=$url" >> $env:GITHUB_OUTPUT
       - name: Restore the Parakeet archive

@@ -147,7 +147,7 @@ public class WindowsQualityTests
     {
         var m = SpeechModels.Parakeet;
         Assert.StartsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/", m.Url);
-        Assert.Equal(482_440_461, m.Size);
+        Assert.Equal(482_423_982, m.Size);
         Assert.Equal(64, m.Sha256.Length);
         Assert.True(m.Archive);
         Assert.Same(SpeechModels.Parakeet, SpeechModels.For(SpeechEngine.Parakeet, "small.en"));
