@@ -293,5 +293,8 @@ OsmoDive is a Mac app first. The Mac version is the one we tune and test. A Wind
 
 Windows cannot control apps that run as administrator, so OsmoDive tells you when it meets one.
 
+## Contributing
+Fixes, tests, languages and app support are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](https://github.com/shreyvaughn/osmodive/labels/good%20first%20issue). Report security problems in private, see [SECURITY.md](SECURITY.md).
+
 ## License
 MIT. See [LICENSE](LICENSE) and [NOTICES.md](NOTICES.md) for the projects it builds on.

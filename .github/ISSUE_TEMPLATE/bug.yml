@@ -1,0 +1,40 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove names, messages, keys and anything private first. For a security problem, use the Security tab instead.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Mac with Apple silicon, Intel Mac, Windows x64, Windows ARM64]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: OsmoDive version, and macOS or Windows version
+      placeholder: OsmoDive 0.8.4, macOS 26.1
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you said or typed, which app was in front, what you expected and what it did. Copy the message it showed.
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI and speech
+      description: Which AI you chose, and Parakeet, Whisper or Apple speech
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options: [Every time, Sometimes, Once so far]
