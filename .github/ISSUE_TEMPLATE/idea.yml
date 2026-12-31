@@ -1,0 +1,22 @@
+name: Idea
+description: A feature, an app to support or a language to add
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to do?
+      description: The task, and what you would say to OsmoDive
+    validations:
+      required: true
+  - type: textarea
+    id: safe
+    attributes:
+      label: What could go wrong?
+      description: Could it send, pay, delete or share something, or need a new permission?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to build this
