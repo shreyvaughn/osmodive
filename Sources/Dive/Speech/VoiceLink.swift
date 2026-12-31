@@ -85,7 +85,7 @@ final class MonoAt {
         // One microphone user at a time. Hands-free is OsmoDive's own speech.
         if engine.handsFree { engine.setHandsFree(false) }
         live = true
-        show("Connecting to \(choice.provider.title)")
+        show(Interface.say("Connecting to %@", choice.provider.title))
         generation += 1
         let gen = generation
         engine.onEnded = { [weak self] id, line, failed in self?.ended(id, line, failed) }
@@ -154,7 +154,7 @@ final class MonoAt {
         Task { [weak self] in
             try? await sleepMS(15_000)
             guard let self, gen == self.generation, self.audio == nil else { return }
-            self.stop("\(choice.provider.title) did not answer. Check the key, the model and the network.")
+            self.stop(Interface.say("%@ did not answer. Check the key, the model and the network.", choice.provider.title))
         }
         reader = Task { [weak self] in
             while !Task.isCancelled {
@@ -172,7 +172,7 @@ final class MonoAt {
                     // The provider's reason, such as a wrong key or a session limit. It never holds the key.
                     let key = KeyStore.read(choice.provider.host) ?? ""
                     let why = socket.closeReason.map { VoiceWire.scrub(String(decoding: $0, as: UTF8.self), key: key) }.flatMap { $0.isEmpty ? nil : $0 }
-                    return self.stop("\(choice.provider.title) ended the conversation" + (why.map { ": \($0)" } ?? "."))
+                    return self.stop(Interface.say("%@ ended the conversation", choice.provider.title) + (why.map { ": \($0)" } ?? "."))
                 }
             }
         }
@@ -192,8 +192,8 @@ final class MonoAt {
             switch event {
             case .ready:
                 guard audio == nil else { continue }
-                do { try startAudio(); show("\(provider.title) is listening. Double-tap right Option to end.") }
-                catch { stop("\(provider.title): \(error.localizedDescription)") }
+                do { try startAudio(); show(Interface.say("%@ is listening. Double-tap %@ to end.", provider.title, engine?.talkKey.shortcut.shownName ?? TalkShortcut.standard.shownName)) }
+                catch { stop("\(provider.title): \(Interface.line(error.localizedDescription))") }
             case .audio(let data, let rate): gate.responded(); play(data, rate)
             case .interrupted: hush()
             case .speechStarted: gate.began(at: Self.now)
@@ -205,7 +205,7 @@ final class MonoAt {
             case .problem(let why):
                 let safe = VoiceWire.scrub(why, key: KeyStore.read(provider.host) ?? "")
                 if audio == nil { stop("\(provider.title): \(safe)") } else { state = "\(provider.title): \(safe)" }
-            case .closing: state = "\(provider.title) will end the conversation soon."
+            case .closing: state = Interface.say("%@ will end the conversation soon.", provider.title)
             }
         }
     }

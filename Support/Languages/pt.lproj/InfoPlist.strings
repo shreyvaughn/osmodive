@@ -1,0 +1,4 @@
+/* Portuguese. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "O OsmoDive ouve enquanto você segura o atalho para falar ou com o modo mãos livres ligado. A fala vira texto neste Mac.";
+NSCameraUsageDescription = "Só para o rastreamento ocular, que fica desligado até você ligar. As imagens são medidas neste Mac e nunca são salvas nem enviadas.";
+NSSpeechRecognitionUsageDescription = "O OsmoDive transforma o seu pedido em texto neste Mac.";

@@ -1,0 +1,4 @@
+/* German. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "OsmoDive hört zu, während du die Sprechtaste hältst oder Freihändig an ist. Sprache wird auf diesem Mac in Text umgewandelt.";
+NSCameraUsageDescription = "Nur für die Blickerfassung, die aus ist, bis du sie einschaltest. Bilder werden auf diesem Mac ausgewertet und nie gesichert oder gesendet.";
+NSSpeechRecognitionUsageDescription = "OsmoDive wandelt deine Anfrage auf diesem Mac in Text um.";

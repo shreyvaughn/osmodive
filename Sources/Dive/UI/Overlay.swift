@@ -64,7 +64,7 @@ struct Overlay: View {
             .padding(.leading, 10).padding(.trailing, 4).padding(.vertical, 4)
             .background(Color.primary.opacity(0.06), in: Capsule())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Press Escape, any key or click to stop")
+            .accessibilityLabel(Interface.say("Press Escape, any key or click to stop"))
         default: EmptyView()
         }
     }

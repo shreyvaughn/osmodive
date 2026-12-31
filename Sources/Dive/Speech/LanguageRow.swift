@@ -20,7 +20,7 @@ struct LanguageRow<M: DiveModel>: View {
     var body: some View {
         let language = engine.language
         let apple = AppleSpeech.hearsOnDevice(language)
-        SettingRow("Language", symbol: "globe", tint: .blue, detail: "OsmoDive listens in \(language.name). Its own speech runs on this Mac.") {
+        SettingRow("Language", symbol: "globe", tint: .blue, detail: Interface.say("OsmoDive listens in %@. Its own speech runs on this Mac.", language.name)) {
             Picker("Language", selection: Binding(get: { engine.language }, set: { engine.setLanguage($0) })) {
                 ForEach(SpeechLanguage.all) { Text($0.name).tag($0) }
             }
@@ -29,7 +29,7 @@ struct LanguageRow<M: DiveModel>: View {
         if !apple {
             RowDivider()
             SettingRow("Dictation language", symbol: "keyboard", tint: .orange,
-                       detail: "Add \(language.name) under System Settings > Keyboard > Dictation for live words while you talk. Until then, Parakeet writes your request when you let go of right ⌥.") {
+                       detail: Interface.say("Add %@ under System Settings > Keyboard > Dictation for live words while you talk. Until then, Parakeet writes your request when you let go of %@.", language.name, engine.talkKey.shortcut.shown)) {
                 Button("Open Settings") { NSWorkspace.shared.open(AppleSpeech.dictationSettings) }
             }
         }

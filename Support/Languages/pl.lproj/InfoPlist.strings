@@ -1,0 +1,4 @@
+/* Polish. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "OsmoDive słucha, gdy przytrzymujesz skrót do mówienia lub gdy tryb bez rąk jest włączony. Mowa jest zamieniana na tekst na tym Macu.";
+NSCameraUsageDescription = "Tylko do śledzenia oczu, które jest wyłączone, dopóki go nie włączysz. Obrazy są mierzone na tym Macu i nigdy nie są zachowywane ani wysyłane.";
+NSSpeechRecognitionUsageDescription = "OsmoDive zamienia twoje polecenie na tekst na tym Macu.";

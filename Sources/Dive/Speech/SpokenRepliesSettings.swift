@@ -56,9 +56,9 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
 
     private var footer: String? {
         var lines: [String] = []
-        if settings.voice.sendsText { lines.append("The text OsmoDive speaks goes to \(settings.voice.company).") }
-        if blocked { lines.append("Private mode is on, so the Mac voice speaks instead.") }
-        if settings.voice.kind == .server, !settings.voice.sendsText { lines.append("A server at localhost keeps the text on this Mac.") }
+        if settings.voice.sendsText { lines.append(Interface.say("The text OsmoDive speaks goes to %@.", settings.voice.company)) }
+        if blocked { lines.append(Interface.say("Private mode is on, so the Mac voice speaks instead.")) }
+        if settings.voice.kind == .server, !settings.voice.sendsText { lines.append(Interface.say("A server at localhost keeps the text on this Mac.")) }
         return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 
@@ -67,7 +67,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
             SettingsSection("Spoken replies", footer: settings.when == .off ? nil : footer) {
                 SettingRow("Speak replies", symbol: "speaker.wave.2.fill", tint: .green, detail: whenDetail) {
                     Picker("Speak replies", selection: $speaker.settings.when) {
-                        ForEach(SpokenReplies.When.allCases, id: \.self) { Text($0.title).tag($0) }
+                        ForEach(SpokenReplies.When.allCases, id: \.self) { Text(Interface.say($0.title)).tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
@@ -75,7 +75,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
                     RowDivider()
                     SettingRow("Voice", symbol: "person.wave.2.fill", tint: .mint, detail: voiceDetail) {
                         Picker("Voice", selection: pick) {
-                            Text("Automatic\(automaticName.map { " (\($0))" } ?? "")").tag(Pick.auto)
+                            Text(automaticName.map { Interface.say("Automatic (%@)", Interface.say($0)) } ?? Interface.say("Automatic")).tag(Pick.auto)
                             if hasMac { Text("System voice").tag(Pick.system(VoiceRanking.mac)) }
                             Divider()
                             ForEach(ranked) { Text($0.label).tag(Pick.system($0.id)) }
@@ -89,7 +89,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
                     RowDivider()
                     SettingRow("Speed", symbol: "gauge.with.dots.needle.67percent", tint: .blue) {
                         Picker("Speed", selection: $speaker.settings.speed) {
-                            ForEach(SpokenReplies.Speed.allCases, id: \.self) { Text($0.title).tag($0) }
+                            ForEach(SpokenReplies.Speed.allCases, id: \.self) { Text(Interface.say($0.title)).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     }
@@ -105,7 +105,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
                 }
             }
             if settings.when != .off, let problem = speaker.problem {
-                Notice(text: "The last reply used the Mac voice. \(problem)")
+                Notice(text: Interface.say("The last reply used the Mac voice. %@", Interface.line(problem)))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,7 +164,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
             field("Voice") {
                 if !speaker.cloudVoices.isEmpty {
                     Picker("Voice", selection: Binding(get: { id }, set: { speaker.settings.voice = .elevenlabs(voice: $0) })) {
-                        if !speaker.cloudVoices.contains(where: { $0.id == id }) { Text(id.isEmpty ? "Choose" : id).tag(id) }
+                        if !speaker.cloudVoices.contains(where: { $0.id == id }) { Text(id.isEmpty ? Interface.say("Choose") : id).tag(id) }
                         ForEach(speaker.cloudVoices) { Text($0.label).tag($0.id) }
                     }
                     .labelsHidden()
@@ -174,7 +174,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
             }
             listLine
             RowDivider()
-            keyField("ElevenLabs API key", prompt: hasKey ? "Saved, also used by Voice" : "ElevenLabs API key", host: VoiceProvider.elevenlabs.host)
+            keyField(Interface.say("%@ API key", "ElevenLabs"), prompt: hasKey ? "Saved, also used by Voice" : Interface.say("%@ API key", "ElevenLabs"), host: VoiceProvider.elevenlabs.host)
         case let .server(address, model, name):
             RowDivider()
             field("Address") {
@@ -205,21 +205,21 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
 
     @ViewBuilder private var listLine: some View {
         if let line = speaker.listLine {
-            Text(line).font(.rowDetail).foregroundStyle(.secondary).padding(.leading, 116 + Space.m).padding(.trailing, Space.m).padding(.bottom, 8)
+            Text(Interface.line(line)).font(.rowDetail).foregroundStyle(.secondary).padding(.leading, 116 + Space.m).padding(.trailing, Space.m).padding(.bottom, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private func keyField(_ label: String, prompt: String, host: String?) -> some View {
         field("API key") {
-            SecureField(label, text: $key, prompt: Text(prompt))
+            SecureField(Interface.say(label), text: $key, prompt: Text(Interface.say(prompt)))
             if !key.isEmpty {
                 Button("Save") {
                     guard let host else { keyLine = "Type a valid address first."; return }
                     do { try KeyStore.save(key.trimmed, for: host); key = ""; keyLine = "Saved in the keychain."; checkKey() } catch { keyLine = error.localizedDescription }
                 }
             } else if let keyLine {
-                Text(keyLine).font(.rowDetail).foregroundStyle(.secondary).fixedSize()
+                Text(Interface.line(keyLine)).font(.rowDetail).foregroundStyle(.secondary).fixedSize()
             }
         }
     }
@@ -237,7 +237,7 @@ struct SpokenRepliesSettings<M: DiveModel>: View {
     /// A labelled line inside the group, like the Voice connector's fields.
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: Space.m) {
-            Text(label).font(.rowTitle).frame(width: 104, alignment: .leading)
+            Text(Interface.say(label)).font(.rowTitle).fixedSize(horizontal: false, vertical: true).frame(width: 104, alignment: .leading)
             content()
         }
         .padding(.horizontal, Space.m).padding(.vertical, 9)

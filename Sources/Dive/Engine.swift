@@ -244,7 +244,7 @@ private final class NoBrain: Brain {
                 if best == self.ai { ModelChoice.saved = best } else { try? self.use(best) }
             }
         }
-        status = Lines.say("Hold %@ and speak", talkKey.shortcut.name)
+        status = Lines.say("Hold %@ and speak", talkKey.shortcut.shownName)
         if gaze.fit == nil { eyes = false }
         fast.warm()
         if spare !== fast { spare.warm() }

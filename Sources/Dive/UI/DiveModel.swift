@@ -49,7 +49,7 @@ import SwiftUI
 }
 
 extension DiveModel {
-    var doubleTapHint: String { "Double-tap \(talkKey.shortcut.short) to switch hands-free on or off from anywhere." }
+    var doubleTapHint: String { Interface.say("Double-tap %@ to switch hands-free on or off from anywhere.", talkKey.shortcut.shown) }
 }
 
 extension Engine: DiveModel {
@@ -59,8 +59,8 @@ extension Engine: DiveModel {
     /// With a voice model connected, the double tap starts a conversation with it (see toggleHands in main.swift).
     var doubleTapHint: String {
         let p = VoiceChoice.saved.provider
-        return p == .local ? "Double-tap right ⌥ to switch hands-free on or off from anywhere."
-            : "Double-tap right ⌥ to start or end a conversation with \(p.title). Hands-free here stays OsmoDive's own speech."
+        return p == .local ? Interface.say("Double-tap %@ to switch hands-free on or off from anywhere.", talkKey.shortcut.shown)
+            : Interface.say("Double-tap %@ to start or end a conversation with %@. Hands-free here stays OsmoDive's own speech.", talkKey.shortcut.shown, p.title)
     }
     func toggleVoice() { VoiceLink.shared.toggle(self) }
     func voiceKeySaved(_ provider: VoiceProvider) -> Bool { provider.host.flatMap { KeyStore.read($0) }.map { !$0.isEmpty } ?? false }

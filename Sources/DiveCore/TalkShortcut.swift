@@ -20,6 +20,8 @@ public enum TalkShortcut: Equatable, Hashable, Sendable {
         }
         public var symbols: String { parts.map(\.symbol).joined() }
         public var words: String { parts.map(\.word).joined(separator: "+") }
+        /// `words` in the language of the Mac.
+        public var shownWords: String { parts.map { Interface.say($0.word) }.joined(separator: "+") }
     }
 
     case single(Single)
@@ -57,6 +59,15 @@ public enum TalkShortcut: Equatable, Hashable, Sendable {
         case .key(_, let m, let label): m.symbols + label
         }
     }
+
+    /// `name` and `short` in the language of the Mac.
+    public var shownName: String {
+        if case .key(_, let m, let label) = self { return m.isEmpty ? Self.shown(label) : "\(m.shownWords)+\(Self.shown(label))" }
+        return Interface.say(name)
+    }
+    public var shown: String { if case .key(_, let m, let label) = self { m.symbols + Self.shown(label) } else { Interface.say(short) } }
+    /// The Home key keeps its name, because "Home" in the window is a page.
+    private static func shown(_ label: String) -> String { label == "Home" ? label : Interface.say(label) }
 
     /// Anonymous usage data gets this, never the keys.
     public var kind: String {
@@ -140,25 +151,26 @@ public enum TalkShortcut: Equatable, Hashable, Sendable {
     /// Why this shortcut cannot be used, in one line. Nil when it can.
     public var refusal: String? {
         guard case .key(let code, let m, let label) = self else { return nil }
-        if code == 53 { return "Escape stops OsmoDive and answers No, so it cannot be the talk shortcut." }
+        if code == 53 { return Interface.say("Escape stops OsmoDive and answers No, so it cannot be the talk shortcut.") }
         if Self.functionKeys[code] != nil { return nil }
+        let key = Self.shown(label)
         // The owner's label, and the same key on a US keyboard, so a Cyrillic or French layout gets the same answer.
         let labels = [label, Self.label(code, typed: nil)]
         let arrow = (123...126).contains(code), delete = code == 51 || code == 117
-        if m.isEmpty { return "\(label) alone is for typing and moving around. Add Control, Option or Command." }
-        if m == .shift, code != 48, code != 36 { return "Shift+\(label) is for typing. Add Control or Option." }
-        if m == .shift { return code == 48 ? "Shift+Tab moves to the field before. Add Control or Option." : "Shift+Return starts a new line. Add Control or Option." }
+        if m.isEmpty { return Interface.say("%@ alone is for typing and moving around. Add Control, Option or Command.", key) }
+        if m == .shift, code != 48, code != 36 { return Interface.say("%@ is for typing. Add Control or Option.", shownName) }
+        if m == .shift { return Interface.say(code == 48 ? "Shift+Tab moves to the field before. Add Control or Option." : "Shift+Return starts a new line. Add Control or Option.") }
         if m == .command {
             let does = labels.lazy.compactMap { Self.commandOnly[$0] }.first
-            return "\(name) \(does ?? "is a shortcut in many apps"). Add Control or Option."
+            return Interface.say("%@ %@. Add Control or Option.", shownName, Interface.say(does ?? "is a shortcut in many apps"))
         }
         if m == .control {
-            if arrow { return "\(name) switches between spaces. Add Option." }
-            if labels.contains(where: { $0.count == 1 && $0.first!.isLetter }) { return "\(name) works in terminals and text fields. Add Option." }
+            if arrow { return Interface.say("%@ switches between spaces. Add Option.", shownName) }
+            if labels.contains(where: { $0.count == 1 && $0.first!.isLetter }) { return Interface.say("%@ works in terminals and text fields. Add Option.", shownName) }
         }
-        if arrow, m.isSubset(of: [.option, .shift, .command]) { return "\(name) moves the cursor or selects text. Add Control." }
-        if delete, m == .option || m == .control || m == [.command, .option] { return "\(name) deletes. Pick another key." }
-        return labels.lazy.compactMap { Self.common[m.symbols + $0] }.first.map { "\(name) \($0). Pick another one." }
+        if arrow, m.isSubset(of: [.option, .shift, .command]) { return Interface.say("%@ moves the cursor or selects text. Add Control.", shownName) }
+        if delete, m == .option || m == .control || m == [.command, .option] { return Interface.say("%@ deletes. Pick another key.", shownName) }
+        return labels.lazy.compactMap { Self.common[m.symbols + $0] }.first.map { Interface.say("%@ %@. Pick another one.", shownName, Interface.say($0)) }
     }
 
     // MARK: reading events

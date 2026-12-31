@@ -132,7 +132,7 @@ public struct SystemVoice: Equatable, Sendable, Identifiable {
     }
 
     /// The name with its quality, such as "Ava (Premium)".
-    public var label: String { personal ? "\(name) (Personal Voice)" : quality == .compact ? name : "\(name) (\(quality.title))" }
+    public var label: String { personal ? "\(name) (\(Interface.say("Personal Voice")))" : quality == .compact ? name : "\(name) (\(Interface.say(quality.title)))" }
 }
 
 public enum VoiceRanking {
@@ -351,18 +351,18 @@ public enum SpokenWire {
     public static func problem(status: Int, contentType: String?, body: Data, company: String, key: String?) -> String? {
         let type = (contentType ?? "").lowercased()
         if (200..<300).contains(status) {
-            if type.contains("json") || type.hasPrefix("text/") { return "\(company) sent text instead of sound." }
+            if type.contains("json") || type.hasPrefix("text/") { return Interface.say("%@ sent text instead of sound.", company) }
             return nil
         }
         switch status {
-        case 401, 403: return "\(company) did not accept the key."
-        case 402: return "\(company) says the account has no credit left."
-        case 404: return "\(company) does not know that voice or address."
-        case 429: return "\(company) is busy or the quota is used up."
+        case 401, 403: return Interface.say("%@ did not accept the key.", company)
+        case 402: return Interface.say("%@ says the account has no credit left.", company)
+        case 404: return Interface.say("%@ does not know that voice or address.", company)
+        case 429: return Interface.say("%@ is busy or the quota is used up.", company)
         default: break
         }
         let said = message(body).map { VoiceWire.scrub(KeyHelp.scrub($0, key: key), key: key ?? "") }
-        return "\(company) answered \(status)" + (said.map { ": \($0)" } ?? ".")
+        return Interface.say("%@ answered %@", company, "\(status)") + (said.map { ": \($0)" } ?? ".")
     }
 
     /// The readable part of an error body: detail.message, error.message, detail or message.

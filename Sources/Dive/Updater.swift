@@ -64,7 +64,7 @@ import SwiftUI
         menu.insertItem(gap, at: 1)
         $available.sink { release in
             item.isHidden = release == nil; gap.isHidden = release == nil
-            item.title = release.map { "Update available: \($0.tag)" } ?? ""
+            item.title = release.map { Interface.say("Update available: %@", $0.tag) } ?? ""
         }.store(in: &bag)
     }
 
@@ -120,7 +120,7 @@ struct UpdateCard: View {
     let tag: String, working: Bool
     let update: () -> Void
     var body: some View {
-        SettingRow("Update available", symbol: "arrow.down.circle.fill", tint: .dive, detail: "OsmoDive \(tag) is out.") {
+        SettingRow("Update available", symbol: "arrow.down.circle.fill", tint: .dive, detail: Interface.say("OsmoDive %@ is out.", tag)) {
             Button("Update") { update() }.buttonStyle(.borderedProminent).tint(.dive).disabled(working)
         }
         .background(Color.dive.opacity(0.08), in: RoundedRectangle(cornerRadius: Space.card, style: .continuous))

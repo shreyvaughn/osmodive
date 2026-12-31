@@ -147,7 +147,7 @@ struct ModelPicker<M: DiveModel>: View {
                 SettingsSection("Model") {
                     field("Quick model") {
                         Picker("Quick model", selection: $form.draft.model) {
-                            ForEach(claudeModels([("", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5 (less exact)")], draft.model), id: \.0) { Text($0.1).tag($0.0) }
+                            ForEach(claudeModels([("", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5 (less exact)")], draft.model), id: \.0) { Text(Interface.say($0.1)).tag($0.0) }
                         }
                         .labelsHidden()
                     }
@@ -157,14 +157,14 @@ struct ModelPicker<M: DiveModel>: View {
                 SettingsSection("Model", footer: "Talks to Anthropic directly and is billed per token to your Anthropic account, not your Claude plan. Keeps a cache warm: one small cache write when OsmoDive starts or you switch to it. After that only your requests cost. The key is kept in your login keychain.") {
                     field("Model") {
                         Picker("Model", selection: $form.draft.model) {
-                            ForEach(claudeModels([("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5 (less exact)")], draft.model), id: \.0) { Text($0.1).tag($0.0) }
+                            ForEach(claudeModels([("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5 (less exact)")], draft.model), id: \.0) { Text(Interface.say($0.1)).tag($0.0) }
                         }
                         .labelsHidden()
                     }
                     RowDivider()
                     field("Hard requests") {
                         Picker("Hard requests", selection: $form.draft.strong) {
-                            ForEach(claudeModels([("claude-opus-5-5", "Opus 5.5"), ("claude-sonnet-5-5", "Sonnet 5.5")], draft.strong), id: \.0) { Text($0.1).tag($0.0) }
+                            ForEach(claudeModels([("claude-opus-5-5", "Opus 5.5"), ("claude-sonnet-5-5", "Sonnet 5.5")], draft.strong), id: \.0) { Text(Interface.say($0.1)).tag($0.0) }
                         }
                         .labelsHidden()
                     }
@@ -201,7 +201,7 @@ struct ModelPicker<M: DiveModel>: View {
             }
             HStack(spacing: Space.m) {
                 if !message.isEmpty {
-                    Text(message).font(.rowDetail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(Interface.line(message)).font(.rowDetail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if draft != engine.ai || !key.isEmpty {
@@ -254,7 +254,7 @@ struct ModelPicker<M: DiveModel>: View {
     /// A labelled line inside a group, with the field and its menu.
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: Space.m) {
-            Text(label).font(.rowTitle).frame(width: 104, alignment: .leading)
+            Text(Interface.say(label)).font(.rowTitle).fixedSize(horizontal: false, vertical: true).frame(width: 104, alignment: .leading)
             content()
         }
         .padding(.horizontal, Space.m).padding(.vertical, 9)
@@ -271,7 +271,7 @@ struct ModelPicker<M: DiveModel>: View {
             }
             HStack(spacing: 4) {
                 Circle().fill(color).frame(width: 6, height: 6)
-                Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                Text(Interface.say(text)).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             }
         }
     }
@@ -295,7 +295,7 @@ struct ModelPicker<M: DiveModel>: View {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
             NSWorkspace.shared.open(file)
             message = "Finish the steps in Terminal. OsmoDive switches over when you are signed in."
-        } catch { message = "Setup could not start: \(error.localizedDescription)" }
+        } catch { message = Interface.say("Setup could not start: %@", error.localizedDescription) }
     }
 
     /// The chosen AI is ready. Fill in what is known, and switch to it when the owner just set it up.
@@ -353,14 +353,14 @@ struct ModelPicker<M: DiveModel>: View {
                 Text("Testing the key").font(.rowDetail).foregroundStyle(.secondary)
             } else if let c = form.check {
                 Image(systemName: c.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(c.ok ? Color.green : Color.orange)
-                Text(c.line).font(.rowDetail).foregroundStyle(c.ok ? Color.primary : Color.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(Interface.line(c.line)).font(.rowDetail).foregroundStyle(c.ok ? Color.primary : Color.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Copy your key, then press Paste and Test.").font(.rowDetail).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if let p = KeyHelp.provider(for: try? draft.server()) {
                 Button("Get a Key") { NSWorkspace.shared.open(p.page) }.controlSize(.small)
-                    .help("Opens the \(p.name) page where you make a key")
+                    .help(Interface.say("Opens the %@ page where you make a key", p.name))
             }
         }
         .padding(.leading, 104 + Space.m * 2).padding(.trailing, Space.m).padding(.bottom, 10)
@@ -375,8 +375,7 @@ struct ModelPicker<M: DiveModel>: View {
             form.check = KeyCheck(ok: true, line: "Key pasted. Press Test to check it.")
         } else {
             let name = KeyHelp.provider(for: server)?.name ?? "API"
-            let article = "AEIOU".contains(name.prefix(1)) ? "an" : "a"
-            form.check = KeyCheck(ok: false, line: "The clipboard has no \(article) \(name) key. Copy it, then press Paste.")
+            form.check = KeyCheck(ok: false, line: Interface.say("The clipboard has no %@ key. Copy it, then press Paste.", name))
         }
     }
 
@@ -410,7 +409,7 @@ struct ModelPicker<M: DiveModel>: View {
         if draft.kind == .chatgpt {
             message = "Loading models"
             Task {
-                do { found = try await CodexSession.allModels(); message = found.isEmpty ? "No models found." : "\(found.count) models on your ChatGPT plan." }
+                do { found = try await CodexSession.allModels(); message = found.isEmpty ? "No models found." : Interface.say("%@ models on your ChatGPT plan.", "\(found.count)") }
                 catch { message = error.localizedDescription }
             }
             return
@@ -420,7 +419,7 @@ struct ModelPicker<M: DiveModel>: View {
             let server = try draft.server(), key = draft.kind == .api ? KeyStore.read(draft.keyName) : nil
             message = "Loading models"
             Task {
-                do { found = ModelList(main: try await ServerSession.models(server, key: key)); message = found.isEmpty ? "No models found." : "\(found.count) models. Open the menu again." }
+                do { found = ModelList(main: try await ServerSession.models(server, key: key)); message = found.isEmpty ? "No models found." : Interface.say("%@ models. Open the menu again.", "\(found.count)") }
                 catch { message = error.localizedDescription }
             }
         } catch { message = error.localizedDescription }

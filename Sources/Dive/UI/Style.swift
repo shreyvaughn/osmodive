@@ -1,4 +1,5 @@
 import AppKit
+import DiveCore
 import SwiftUI
 
 /// Spacing, type and shared pieces for every OsmoDive screen. Change a value here, not in a view.
@@ -58,14 +59,14 @@ struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             if let title {
-                Text(title).font(.sectionTitle).foregroundStyle(.secondary).padding(.leading, Space.xs).accessibilityAddTraits(.isHeader)
+                Text(Interface.say(title)).font(.sectionTitle).foregroundStyle(.secondary).padding(.leading, Space.xs).accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) { content }
             .clipShape(RoundedRectangle(cornerRadius: Space.card, style: .continuous))
             .background(Color.groupFill, in: RoundedRectangle(cornerRadius: Space.card, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Space.card, style: .continuous).strokeBorder(Color.groupStroke, lineWidth: 1))
             if let footer {
-                Text(footer).font(.rowDetail).foregroundStyle(.secondary).padding(.horizontal, Space.xs).fixedSize(horizontal: false, vertical: true)
+                Text(Interface.say(footer)).font(.rowDetail).foregroundStyle(.secondary).padding(.horizontal, Space.xs).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -84,7 +85,7 @@ struct SettingRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     init(_ title: String, symbol: String, tint: Color, detail: String? = nil, badge: String? = nil, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.symbol = symbol; self.tint = tint; self.detail = detail; self.badge = badge; self.trailing = trailing()
+        self.title = Interface.line(title); self.symbol = symbol; self.tint = tint; self.detail = detail.map { Interface.line($0) }; self.badge = badge; self.trailing = trailing()
     }
 
     var body: some View {
@@ -119,9 +120,10 @@ struct ToggleRow: View {
     var badge: String? = nil
     @Binding var isOn: Bool
     var body: some View {
+        let title = Interface.say(title)
         SettingRow(title, symbol: symbol, tint: tint, detail: detail, badge: badge) {
             Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.small)
-                .accessibilityLabel(title).accessibilityHint(detail ?? "")
+                .accessibilityLabel(title).accessibilityHint(detail.map { Interface.line($0) } ?? "")
         }
     }
 }
@@ -130,7 +132,7 @@ struct ToggleRow: View {
 struct Badge: View {
     let text: String
     var tint: Color = .secondary
-    init(_ text: String, tint: Color = .secondary) { self.text = text; self.tint = tint }
+    init(_ text: String, tint: Color = .secondary) { self.text = Interface.say(text); self.tint = tint }
     var body: some View {
         Text(text.uppercased()).font(.system(size: 9, weight: .bold)).kerning(0.4)
             .padding(.horizontal, 5).padding(.vertical, 2)
@@ -147,8 +149,8 @@ struct Notice: View {
     var body: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-            Text(text).font(.rowDetail).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            if let button { Button(button, action: action).controlSize(.small) }
+            Text(Interface.line(text)).font(.rowDetail).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            if let button { Button(Interface.say(button), action: action).controlSize(.small) }
         }
         .padding(.horizontal, Space.m).padding(.vertical, Space.s + 2)
         .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: Space.card - 2, style: .continuous))

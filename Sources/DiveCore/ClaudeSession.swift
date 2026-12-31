@@ -32,7 +32,7 @@ public struct ModelRejected: LocalizedError, Equatable, CodedError {
     public var code: String { "model_rejected" }
     public init(model: String?) { self.model = model }
     public var errorDescription: String? {
-        "Your ChatGPT plan does not offer \(model.map { "the model \($0)" } ?? "this model"). Pick another one in AI Model."
+        model.map { "Your ChatGPT plan does not offer the model \($0). Pick another one in AI Model." } ?? "Your ChatGPT plan does not offer this model. Pick another one in AI Model."
     }
 }
 

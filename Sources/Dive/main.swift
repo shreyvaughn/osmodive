@@ -16,7 +16,7 @@ struct Pill: View {
 extension HUDState {
     @MainActor init(_ engine: Engine) {
         self.init(status: engine.status, question: engine.question, listening: engine.listening, handsFree: engine.handsFree,
-                  running: engine.running, rows: engine.rows.map { HUDState.Line(id: $0.id, text: $0.text) }, talkKey: engine.talkKey.shortcut.short, whole: engine.status == engine.aloud)
+                  running: engine.running, rows: engine.rows.map { HUDState.Line(id: $0.id, text: $0.text) }, talkKey: engine.talkKey.shortcut.shown, whole: engine.status == engine.aloud)
     }
 }
 
@@ -34,11 +34,11 @@ extension HUDState {
     private var engine: Engine!
     private var panel: NSPanel!
     private var item: NSStatusItem!
-    private let modes = [NSMenuItem(title: "Never ask", action: #selector(setMode), keyEquivalent: ""), NSMenuItem(title: "Ask before risky steps", action: #selector(setMode), keyEquivalent: "")]
+    private let modes = [NSMenuItem(title: Interface.say("Never ask"), action: #selector(setMode), keyEquivalent: ""), NSMenuItem(title: Interface.say("Ask before risky steps"), action: #selector(setMode), keyEquivalent: "")]
     private var watch: [Any] = []
     private var bag = Set<AnyCancellable>()
-    private let hands = NSMenuItem(title: "Hands-free", action: #selector(toggleHands), keyEquivalent: "")
-    private let name = NSMenuItem(title: "Only listen after \"OsmoDive\"", action: #selector(toggleName), keyEquivalent: "")
+    private let hands = NSMenuItem(title: Interface.say("Hands-free"), action: #selector(toggleHands), keyEquivalent: "")
+    private let name = NSMenuItem(title: Interface.say("Only listen after “OsmoDive”"), action: #selector(toggleName), keyEquivalent: "")
     private var home: NSWindow!
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -65,16 +65,16 @@ extension HUDState {
         NotificationCenter.default.publisher(for: NSWindow.willCloseNotification, object: home)
             .sink { _ in MainActor.assumeIsolated { showDockIcon(windowOpen: false) } }.store(in: &bag)
         let bar = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Settings…", action: #selector(showHome), keyEquivalent: ",").target = self
+        appMenu.addItem(withTitle: Interface.say("Settings…"), action: #selector(showHome), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "Quit OsmoDive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: Interface.say("Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: Interface.say("Quit OsmoDive"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         bar.addItem(appItem)
         // Without this menu, paste does not work in the key and address fields.
-        let editItem = NSMenuItem(), edit = NSMenu(title: "Edit")
+        let editItem = NSMenuItem(), edit = NSMenu(title: Interface.say("Edit"))
         for (name, action, key) in [("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")] {
-            edit.addItem(withTitle: name, action: action, keyEquivalent: key)
+            edit.addItem(withTitle: Interface.say(name), action: action, keyEquivalent: key)
         }
         editItem.submenu = edit
         bar.addItem(editItem)
@@ -85,12 +85,12 @@ extension HUDState {
         let menu = NSMenu()
         let hold = Self.header("", symbol: "option"); menu.addItem(hold)
         engine.talkKey.$shortcut.sink { [weak self] s in
-            hold.title = "Hold \(s.name) and speak"
+            hold.title = Interface.say("Hold %@ and speak", s.shownName)
             hold.image = NSImage(systemSymbolName: s == .standard ? "option" : "keyboard", accessibilityDescription: nil)
             // The window and the overlay name the shortcut too.
             DispatchQueue.main.async { self?.engine.objectWillChange.send() }
         }.store(in: &bag)
-        menu.addItem(Self.header("Any click or key press stops it", symbol: "stop.circle"))
+        menu.addItem(Self.header(Interface.say("Any click or key press stops it"), symbol: "stop.circle"))
         menu.addItem(.separator())
         hands.target = self; hands.image = NSImage(systemSymbolName: "mic", accessibilityDescription: nil); menu.addItem(hands)
         name.target = self; name.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: nil); menu.addItem(name)
@@ -100,16 +100,16 @@ extension HUDState {
             DispatchQueue.main.async { self?.refreshIcon() }
         }.store(in: &bag)
         menu.addItem(.separator())
-        if #available(macOS 14, *) { menu.addItem(.sectionHeader(title: "Risky steps")) }
+        if #available(macOS 14, *) { menu.addItem(.sectionHeader(title: Interface.say("Risky steps"))) }
         for (n, m) in modes.enumerated() { m.target = self; m.tag = n; menu.addItem(m) }
         engine.$asks.sink { [modes] on in modes[0].state = on ? .off : .on; modes[1].state = on ? .on : .off }.store(in: &bag)
         menu.addItem(.separator())
-        let show = NSMenuItem(title: "Show OsmoDive", action: #selector(showHome), keyEquivalent: ",")
+        let show = NSMenuItem(title: Interface.say("Show OsmoDive"), action: #selector(showHome), keyEquivalent: ",")
         show.target = self; show.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil); menu.addItem(show)
-        let access = NSMenuItem(title: "Accessibility Settings…", action: #selector(settings), keyEquivalent: "")
+        let access = NSMenuItem(title: Interface.say("Accessibility Settings…"), action: #selector(settings), keyEquivalent: "")
         access.target = self; access.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil); menu.addItem(access)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit OsmoDive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: Interface.say("Quit OsmoDive"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         if !testing { Updater.shared.attach(menu); Updater.shared.start() }
 
@@ -175,8 +175,9 @@ extension HUDState {
     /// The menu bar mark, the app icon's bars and dot: bars light up while you hold the key, the dot opens to a ring
     /// in hands-free, and three dots show while it works.
     private func refreshIcon() {
-        let (lit, dot, label): (Bool, Mark.Dot, String) = engine.listening ? (true, .solid, "OsmoDive, listening") : engine.running ? (false, .three, "OsmoDive, working")
+        let (lit, dot, name): (Bool, Mark.Dot, String) = engine.listening ? (true, .solid, "OsmoDive, listening") : engine.running ? (false, .three, "OsmoDive, working")
             : engine.handsFree ? (true, .ring, "OsmoDive, hands-free") : (false, .solid, "OsmoDive")
+        let label = Interface.say(name)
         guard item.button?.image?.accessibilityDescription != label else { return }
         item.button?.image = Mark.menuBar(bars: lit, dot: dot, label: label)
     }
@@ -187,7 +188,7 @@ extension HUDState {
         refreshIcon()
         // VoiceOver reads a new question out loud, since the overlay never takes focus.
         if let q = engine.question, q != asked {
-            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: "OsmoDive asks: \(q)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: Interface.say("OsmoDive asks: %@", q), .priority: NSAccessibilityPriorityLevel.high.rawValue])
         }
         asked = engine.question
         panel.ignoresMouseEvents = engine.question == nil
@@ -823,6 +824,10 @@ if CommandLine.arguments.contains(where: { $0.hasPrefix("--render-ui") }) {
     app.setActivationPolicy(.prohibited)
     DispatchQueue.main.async { MainActor.assumeIsolated { UIRender.run() } }
     app.run()
+}
+// A new install has nothing saved yet, so it starts to listen in the language of the Mac. An update keeps the language it had.
+if !testing, let id = Bundle.main.bundleIdentifier, (UserDefaults.standard.persistentDomain(forName: id) ?? [:]).isEmpty {
+    UserDefaults.standard.set(SpeechLanguage.first(for: Locale.preferredLanguages).id, forKey: SpeechLanguage.key)
 }
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.delegate = delegate

@@ -238,7 +238,7 @@ import Foundation
                 if !(200..<300).contains(status) || SpokenWire.problem(status: status, contentType: type, body: Data(), company: company, key: key) != nil {
                     var body = Data()
                     for try await b in bytes { body.append(b); if body.count >= 4000 { break } }
-                    let why = SpokenWire.problem(status: status, contentType: type, body: body, company: company, key: key) ?? "\(company) sent no sound."
+                    let why = SpokenWire.problem(status: status, contentType: type, body: body, company: company, key: key) ?? Interface.say("%@ sent no sound.", company)
                     await self?.fallBack(id, why)
                     return
                 }
@@ -290,7 +290,7 @@ import Foundation
     private func ended(_ id: Int) {
         guard line?.id == id, spoken == nil else { return }
         streamEnded = true
-        if !sounded { return fallBack(id, "\(settings.voice.company) sent no sound.") }
+        if !sounded { return fallBack(id, Interface.say("%@ sent no sound.", settings.voice.company)) }
         if pending <= 0 { finished(id) }
     }
 
@@ -409,14 +409,14 @@ import Foundation
                 let (data, response) = try await net.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if !(200..<300).contains(status) {
-                    found = []; line = SpokenWire.problem(status: status, contentType: nil, body: data, company: company, key: key) ?? "\(company) sent no list."
+                    found = []; line = SpokenWire.problem(status: status, contentType: nil, body: data, company: company, key: key) ?? Interface.say("%@ sent no list.", company)
                 } else {
                     found = try voice.kind == .elevenlabs ? SpokenWire.elevenLabsVoices(from: data) : SpokenWire.serverVoices(from: data)
-                    line = found.isEmpty ? "No voices found. Paste a voice ID." : "\(found.count) voices"
+                    line = found.isEmpty ? "No voices found. Paste a voice ID." : Interface.say("%@ voices", "\(found.count)")
                 }
             } catch {
                 found = []
-                line = error is URLError ? "\(company) could not be reached." : VoiceWire.scrub(KeyHelp.scrub(error.localizedDescription, key: key), key: key ?? "")
+                line = error is URLError ? Interface.say("%@ could not be reached.", company) : VoiceWire.scrub(KeyHelp.scrub(error.localizedDescription, key: key), key: key ?? "")
             }
             guard let self, self.settings.voice.kind == voice.kind else { return }
             self.cloudVoices = found; self.listLine = line

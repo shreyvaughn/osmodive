@@ -17,6 +17,8 @@ import Foundation
         false
         #endif
     }
+    /// The installer's own line, without the tool's version.
+    static func shown(_ step: String) -> String { Interface.say(step.replacingOccurrences(of: #" \(uv .*\)$"#, with: "", options: .regularExpression)) }
     /// Show the offer: Apple silicon, nothing installed yet.
     var needed: Bool { Self.supported && SpeechLanguage.current.model != nil && !Parakeet.installed }
     static let intel = "This Mac has an Intel chip, so OsmoDive uses Apple's speech recognition. The better speech model needs Apple silicon."

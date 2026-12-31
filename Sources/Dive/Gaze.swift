@@ -170,7 +170,7 @@ final class Gaze: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unche
         var body: some View {
             GeometryReader { g in
                 Color.black.opacity(0.92)
-                Text(dots.text).font(.title3).foregroundStyle(.white.opacity(0.6)).position(x: g.size.width / 2, y: g.size.height * 0.3)
+                Text(Interface.say(dots.text)).font(.title3).foregroundStyle(.white.opacity(0.6)).position(x: g.size.width / 2, y: g.size.height * 0.3)
                 Circle().fill(.white).frame(width: dots.small ? 12 : 34).position(x: g.size.width * dots.at.x, y: g.size.height * dots.at.y)
             }.ignoresSafeArea()
         }

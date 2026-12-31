@@ -1,0 +1,4 @@
+/* Slovak. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "OsmoDive počúva, keď držíš skratku na hovorenie alebo keď je zapnuté handsfree. Reč sa premieňa na text na tomto Macu.";
+NSCameraUsageDescription = "Len na sledovanie očí, ktoré je vypnuté, kým ho nezapneš. Snímky sa merajú na tomto Macu a nikdy sa neukladajú ani neposielajú.";
+NSSpeechRecognitionUsageDescription = "OsmoDive premieňa tvoju požiadavku na text na tomto Macu.";

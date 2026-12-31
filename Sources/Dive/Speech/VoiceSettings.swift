@@ -16,9 +16,9 @@ struct VoiceSettings<M: DiveModel>: View {
     private func checkKey() { hasKey = engine.voiceKeySaved(draft.provider) }
 
     private var footer: String {
-        var lines = [VoiceTools.privacyNote(draft.provider)]
-        if draft.provider != .local { lines.append("Holding right ⌥ still uses OsmoDive's own speech. Voice requests always ask before risky steps.") }
-        if draft.provider == .elevenlabs { lines.append("The agent needs OsmoDive's four client tools. See docs/VOICE.md.") }
+        var lines = [Interface.say(VoiceTools.privacyNote(draft.provider))]
+        if draft.provider != .local { lines.append(Interface.say("Holding %@ still uses OsmoDive's own speech. Voice requests always ask before risky steps.", engine.talkKey.shortcut.shown)) }
+        if draft.provider == .elevenlabs { lines.append(Interface.say("The agent needs OsmoDive's four client tools. See docs/VOICE.md.")) }
         return lines.joined(separator: " ")
     }
 
@@ -29,7 +29,7 @@ struct VoiceSettings<M: DiveModel>: View {
                            detail: draft.provider == .local ? "OsmoDive hears you and answers on this Mac." : "Talk with a voice model that uses OsmoDive for you.",
                            badge: draft.provider == .local ? nil : "Beta") {
                     Picker("Voice", selection: $draft.provider) {
-                        ForEach(VoiceProvider.allCases, id: \.self) { p in Text(p == .local ? "OsmoDive (default)" : p.title).tag(p) }
+                        ForEach(VoiceProvider.allCases, id: \.self) { p in Text(p == .local ? Interface.say("OsmoDive (default)") : p.title).tag(p) }
                     }
                     .labelsHidden().fixedSize()
                 }
@@ -48,7 +48,7 @@ struct VoiceSettings<M: DiveModel>: View {
             }
             HStack(spacing: Space.m) {
                 if let line = [link.state, message].first(where: { !$0.isEmpty }) {
-                    Text(line).font(.rowDetail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(Interface.line(line)).font(.rowDetail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if draft != saved || !key.isEmpty {
@@ -68,16 +68,16 @@ struct VoiceSettings<M: DiveModel>: View {
     /// A labelled line inside the group.
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: Space.m) {
-            Text(label).font(.rowTitle).frame(width: 104, alignment: .leading)
+            Text(Interface.say(label)).font(.rowTitle).fixedSize(horizontal: false, vertical: true).frame(width: 104, alignment: .leading)
             content()
         }
         .padding(.horizontal, Space.m).padding(.vertical, 9)
     }
 
-    private var keyLabel: String { draft.provider == .elevenlabs ? "ElevenLabs API key" : "\(draft.provider.company) API key" }
+    private var keyLabel: String { Interface.say("%@ API key", draft.provider.company) }
     private var keyPrompt: String {
-        if hasKey { return "Saved. Empty keeps it" }
-        return draft.provider == .elevenlabs ? "Empty for a public agent" : "\(draft.provider.company) API key"
+        if hasKey { return Interface.say("Saved. Empty keeps it") }
+        return draft.provider == .elevenlabs ? Interface.say("Empty for a public agent") : keyLabel
     }
 
     private func save() {
@@ -86,7 +86,7 @@ struct VoiceSettings<M: DiveModel>: View {
             if !key.isEmpty, let host = draft.provider.host { try KeyStore.save(key.trimmed, for: host); key = ""; checkKey() }
             if link.live { link.stop("Voice conversation ended: the setting changed.") }
             VoiceChoice.saved = draft; saved = draft
-            message = draft.provider == .local ? "OsmoDive's own speech is on." : "Saved. Press Start Talking or double-tap right ⌥."
+            message = draft.provider == .local ? "OsmoDive's own speech is on." : Interface.say("Saved. Press Start Talking or double-tap %@.", engine.talkKey.shortcut.shown)
         } catch { message = error.localizedDescription }
     }
 }

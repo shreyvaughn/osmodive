@@ -49,4 +49,13 @@ public struct SpeechLanguage: Hashable, Sendable, Identifiable {
     /// The saved language. English until the owner picks another, so an update never changes how OsmoDive hears.
     public static func saved(_ stored: String?) -> SpeechLanguage { all.first { $0.id == stored } ?? english }
     public static var current: SpeechLanguage { saved(UserDefaults.standard.string(forKey: key)) }
+
+    /// The language a new install starts to listen in: the first one on the Mac's own list that OsmoDive hears, else English.
+    public static func first(for preferred: [String]) -> SpeechLanguage {
+        for tag in preferred {
+            let code = SpeechLanguage(tag, "").code
+            if let own = all.first(where: { $0.id == tag }) ?? all.first(where: { $0.code == code }) { return own }
+        }
+        return english
+    }
 }

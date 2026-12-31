@@ -114,7 +114,7 @@ import DiveCore
     /// Registers the current shortcut. If another app has it, right Option works until the owner picks a new one.
     private func arm() {
         guard live, case .key(let code, let m, _) = shortcut, let why = hot.set(code, m, shortcut) else { return }
-        problem = "\(why) OsmoDive uses \(TalkShortcut.standard.name) for now."
+        problem = Interface.say("%@ OsmoDive uses %@ for now.", why, TalkShortcut.standard.shownName)
         shortcut = .standard
     }
 
@@ -128,7 +128,7 @@ import DiveCore
             if let why = hot.set(code, m, new) {
                 let old = shortcut
                 problem = nil; arm()
-                if problem == nil { problem = "\(why) Your shortcut is still \(old.name)." }
+                if problem == nil { problem = Interface.say("%@ Your shortcut is still %@.", why, old.shownName) }
                 return
             }
             if justPressed { press.ignoreUntilUp(); watch() }
@@ -199,7 +199,7 @@ import DiveCore
         if registered.map({ $0 == (code, m) }) == true { return nil }
         let status = RegisterEventHotKey(UInt32(code), UInt32(carbon), EventHotKeyID(signature: 0x4F534D4F, id: id + 1), GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &new)
         guard status == noErr, let new else {
-            return status == eventHotKeyExistsErr ? "Another app already uses \(shortcut.name)." : "macOS did not accept \(shortcut.name) (error \(status))."
+            return status == eventHotKeyExistsErr ? Interface.say("Another app already uses %@.", shortcut.shownName) : Interface.say("macOS did not accept %@ (error %@).", shortcut.shownName, "\(status)")
         }
         remove()
         ref = new; id += 1; registered = (code, m)
@@ -232,7 +232,7 @@ import DiveCore
 @MainActor enum SystemKeys {
     static func refusal(_ s: TalkShortcut) -> String? {
         guard case .key(let code, let m, _) = s, uses(code, m) else { return nil }
-        return "macOS uses \(s.name). Turn that off in System Settings, Keyboard, Keyboard Shortcuts, or pick another."
+        return Interface.say("macOS uses %@. Turn that off in System Settings, Keyboard, Keyboard Shortcuts, or pick another.", s.shownName)
     }
 
     private static func uses(_ code: UInt16, _ m: TalkShortcut.Modifiers) -> Bool {

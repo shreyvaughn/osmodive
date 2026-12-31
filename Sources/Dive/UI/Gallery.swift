@@ -76,7 +76,7 @@ import SwiftUI
             ("window-shortcut-4-custom", window(model { $0.talkKey.preview(.key(49, .control)) }, .listening, height: 760)),
             ("window-shortcut-4b-globe", window(model { $0.talkKey.preview(.single(.globe)) }, .listening, height: 760)),
             ("window-shortcut-5-refused", window(model { $0.talkKey.preview(.standard, recording: true, problem: TalkShortcut.key(8, .command).refusal) }, .listening, height: 760)),
-            ("window-shortcut-6-taken", window(model { $0.talkKey.preview(.standard, problem: "Another app already uses Control+Space. Your shortcut is still right Option.") }, .listening, height: 760)),
+            ("window-shortcut-6-taken", window(model { $0.talkKey.preview(.standard, problem: Interface.say("%@ Your shortcut is still %@.", Interface.say("Another app already uses %@.", TalkShortcut.combinations[0].shownName), TalkShortcut.standard.shownName)) }, .listening, height: 760)),
             ("window-shortcut-7-home", window(model { $0.talkKey.preview(.key(49, [.control, .option, .shift])) }, .home)),
             ("overlay-1b-listening-custom", hud(HUDState(status: "Listening", listening: true, talkKey: TalkShortcut.key(49, .control).short), meter: speaking)),
             ("part-update-card", AnyView(UpdateCard(tag: "v0.9.0", working: false) {}.frame(width: 556).padding(Space.xl).background(Color(nsColor: .windowBackgroundColor)))),

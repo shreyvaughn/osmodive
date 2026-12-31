@@ -19,7 +19,7 @@ struct TalkShortcutSection: View {
                 } else {
                     SettingRow("Talk shortcut", symbol: "keyboard.fill", tint: .dive, detail: "Hold it and speak, let go to send. Tap it twice for hands-free.") {
                         HStack(spacing: Space.m) {
-                            Keycap(talk.shortcut.short, wide: true).accessibilityLabel(talk.shortcut.name)
+                            Keycap(talk.shortcut.shown, wide: true).accessibilityLabel(talk.shortcut.shownName)
                             Button("Record") { talk.record() }.accessibilityHint("Then press the keys you want")
                         }.fixedSize()
                     }
@@ -48,7 +48,7 @@ struct TalkShortcutSection: View {
 
     private func choice(_ s: TalkShortcut) -> some View {
         Button { talk.choose(s) } label: {
-            let title = s.name.prefix(1).uppercased() + s.name.dropFirst()
+            let name = s.shownName, title = name.prefix(1).uppercased() + name.dropFirst()
             if s.matches(talk.shortcut) { Label(title, systemImage: "checkmark") } else { Text(title) }
         }
     }

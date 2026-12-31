@@ -14,6 +14,9 @@ cp Support/Info.plist "$app"/Contents/Info.plist
 # A build can use its own PostHog project key. Otherwise the constant in Sources/DiveCore/Analytics.swift is used.
 if [ -n "$OSMODIVE_POSTHOG_KEY" ]; then /usr/libexec/PlistBuddy -c "Add :OsmoDivePostHogKey string $OSMODIVE_POSTHOG_KEY" "$app"/Contents/Info.plist; fi
 cp Support/parakeet.py Support/languages.npz Support/setup-speech Support/Dive.icns "$app"/Contents/Resources/
+# macOS picks one of these by the owner's language list. Old folders go first, so a language that was taken out does not stay behind.
+rm -rf "$app"/Contents/Resources/*.lproj(N)
+cp -R Support/Languages/*.lproj "$app"/Contents/Resources/
 cp LICENSE Support/LICENSE.* NOTICES.md "$app"/Contents/Resources/
 Support/sign-app "$app" "${DIVE_SIGN_IDENTITY:--}" "$DIVE_SIGN_KEYCHAIN"
 codesign --verify --strict "$app" && echo "Built $app"

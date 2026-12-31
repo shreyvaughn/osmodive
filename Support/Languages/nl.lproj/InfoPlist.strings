@@ -1,0 +1,4 @@
+/* Dutch. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "OsmoDive luistert terwijl je de spreektoets ingedrukt houdt of handsfree aanstaat. Spraak wordt op deze Mac omgezet in tekst.";
+NSCameraUsageDescription = "Alleen voor oogtracking, dat uitstaat tot je het aanzet. Beelden worden op deze Mac verwerkt en nooit bewaard of verstuurd.";
+NSSpeechRecognitionUsageDescription = "OsmoDive zet je verzoek op deze Mac om in tekst.";

@@ -1,0 +1,4 @@
+/* Italian. What macOS shows when it asks for a permission. */
+NSMicrophoneUsageDescription = "OsmoDive ascolta mentre tieni premuta la scorciatoia per parlare o mentre il vivavoce è attivo. La voce viene trasformata in testo su questo Mac.";
+NSCameraUsageDescription = "Solo per il tracciamento occhi, che è disattivato finché non lo attivi. Le immagini vengono misurate su questo Mac e non vengono mai salvate né inviate.";
+NSSpeechRecognitionUsageDescription = "OsmoDive trasforma la tua richiesta in testo su questo Mac.";

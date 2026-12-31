@@ -187,7 +187,7 @@ struct UsageToggle: View {
         SettingRow(Analytics.toggleTitle, symbol: "chart.bar.fill", tint: .blue,
                    detail: Usage.blockedByEnvironment ? "Off: OSMODIVE_NO_ANALYTICS or DO_NOT_TRACK is set."
                          : privacy.isOn ? "Off in private mode." : Analytics.toggleNote) {
-            Toggle(Analytics.toggleTitle, isOn: Binding(get: { on && !locked }, set: { on = $0; Usage.setOptedIn($0) }))
+            Toggle(Interface.say(Analytics.toggleTitle), isOn: Binding(get: { on && !locked }, set: { on = $0; Usage.setOptedIn($0) }))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small).disabled(locked)
         }
         RowDivider()
@@ -203,7 +203,7 @@ struct UsageToggle: View {
 struct UsageNotice: View {
     var body: some View {
         if Usage.showNotice {
-            Label { Text(Analytics.notice).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle") }
+            Label { Text(Interface.say(Analytics.notice)).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle") }
                 .font(.rowDetail).foregroundStyle(.secondary)
         }
     }

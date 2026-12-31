@@ -123,7 +123,7 @@ With an API key it opens the connection to your AI server when you start to talk
 Hands-free is off at launch. It switches off when the screen locks or sleeps, and after 30 quiet minutes. It lets go of the microphone while another app records.
 
 ## Languages
-OsmoDive listens in English unless you pick another language under Listening > Language: Czech, Dutch, French, German, Italian, Polish, Portuguese, Slovak or Spanish. OsmoDive's own speech runs on your Mac in every language.
+OsmoDive speaks Czech, Dutch, English, French, German, Italian, Polish, Portuguese, Slovak and Spanish. The window and the menus follow the language of your Mac by themselves. A new install also starts to listen in it, and you can pick another one under Listening > Language. An update never changes the language you had. OsmoDive's own speech runs on your Mac in every language.
 
 - **Parakeet writes the words.** English uses Parakeet v2 as before. The other languages use Parakeet v3, about 2.5 GB, which "Set Up" installs for the language you picked, pinned to one revision like v2. Hold-to-talk and hands-free both need it. v3 guesses the language of every sentence, so OsmoDive tells it yours: words it is not sure of, and that do not read like your language, are read again as your language. English names and whole English sentences stay as you said them.
 - **Live words while you talk come from macOS.** Only English comes installed for dictation on the Mac. Add your language under System Settings > Keyboard > Dictation and the words show while you speak. Until then, Parakeet writes the whole request when you let go of right Option.
@@ -131,9 +131,10 @@ OsmoDive listens in English unless you pick another language under Listening > L
 - **What you say counts in English and your language.** Spoken stop, stop listening, yes and no work in both. Other languages' words never count, so a Spanish "para" on TV does not stop an English speaker's work, and English behaves exactly as before. A spoken yes only ever answers while you hold right Option. Lone short words are the hardest thing for Parakeet v3, so "Stop" is the surest way to stop in any language.
 - **The built-in commands work in your language**, at once and with no AI call: "abre uma nova aba no Safari", "scroll ein bisschen nach unten", "cherche jazz sur YouTube". English ones keep working. The words are in `Sources/DiveCore/CommandWords.swift`.
 - **Apps, home folders and System Settings answer to their name in your language**: "abre o app Notas" opens Notes, "abre a pasta Documentos" opens Documents.
-- The AI answers in the language you speak, and knows which language your Mac shows. The overlay's own lines and questions follow too (`Sources/DiveCore/Lines.swift`). The OsmoDive window is still in English.
+- The AI answers in the language you speak, and knows which language your Mac shows. The overlay's own lines and questions follow too (`Sources/DiveCore/Lines.swift`).
+- **The window, the menus and the error messages follow the Mac**, not the language you speak. The texts are in `Support/Languages`, with English for every other language. To read OsmoDive in another language than the rest of your Mac, choose it under System Settings > General > Language & Region > Applications.
 - Spoken replies use the best macOS voice for your language, or the voice you chose under Spoken replies.
-- More languages Parakeet v3 hears (Danish, Greek, Swedish, Ukrainian and others) can join with their words in `Words.swift`, `CommandWords.swift` and `Lines.swift`.
+- More languages Parakeet v3 hears (Danish, Greek, Swedish, Ukrainian and others) can join with their words in `Words.swift`, `CommandWords.swift`, `Lines.swift` and `Support/Languages`.
 
 ## Built-in voice commands
 These run at once, with no AI call. Risky keys still wait for your Yes in "Ask before risky steps". Everything else goes to your AI. They also work in the other languages OsmoDive listens in, see [Languages](#languages).

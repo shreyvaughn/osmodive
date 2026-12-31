@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// The fixed lines the owner reads in the overlay, in the language they speak. The English line is the key, so the code still
 /// reads as before, and a line that is missing here shows in English. What the AI says is already in the owner's language.
 ///
@@ -8,11 +7,31 @@ import Foundation
 public enum Lines {
     /// `parts` fill the "%@" places in order. They are put in as they are, so a button's name can never change the rest of the line.
     public static func say(_ english: String, _ parts: String..., code: String = SpeechLanguage.current.code) -> String {
-        let pieces = (all[english]?[code] ?? english).components(separatedBy: "%@")
+        // Errors and other rare lines are kept with the window's texts, in the language of the Mac.
+        guard let own = all[english] else { return parts.isEmpty ? Interface.line(english) : fill(english, parts) }
+        return fill(own[code] ?? english, parts)
+    }
+
+    static func fill(_ text: String, _ parts: [String]) -> String {
+        let pieces = text.components(separatedBy: "%@")
         return pieces.enumerated().map { i, piece in i == 0 ? piece : (parts.indices.contains(i - 1) ? parts[i - 1] : "") + piece }.joined()
     }
 
     static let all: [String: [String: String]] = [
+        // MARK: words to say, shown as examples in the window
+        "open Notes": [
+            "pt": "abre o Notas", "es": "abre Notas", "fr": "ouvre Notes", "it": "apri Note", "de": "öffne Notizen", "nl": "open Notities", "pl": "otwórz Notatki", "cs": "otevři Poznámky", "sk": "otvor Poznámky"],
+        "search Wikipedia for Saturn": [
+            "pt": "pesquisa Saturno na Wikipedia", "es": "busca Saturno en Wikipedia", "fr": "cherche Saturne sur Wikipedia", "it": "cerca Saturno su Wikipedia", "de": "suche Saturn auf Wikipedia", "nl": "zoek Saturnus op Wikipedia",
+            "pl": "szukaj Saturn w Wikipedia", "cs": "hledej Saturn na Wikipedia", "sk": "hľadaj Saturn na Wikipedia"],
+        "click Save": ["pt": "clica em Salvar", "es": "haz clic en Guardar", "fr": "clique sur Enregistrer", "it": "clicca su Salva", "de": "klick auf Sichern", "nl": "klik op Bewaar", "pl": "kliknij Zachowaj", "cs": "klikni na Uložit", "sk": "klikni na Uložiť"],
+        "scroll down": ["pt": "rola para baixo", "es": "baja", "fr": "descends", "it": "scorri giù", "de": "scroll runter", "nl": "scroll omlaag", "pl": "przewiń w dół", "cs": "sjeď dolů", "sk": "posuň dole"],
+        "next tab": ["pt": "próxima aba", "es": "siguiente pestaña", "fr": "onglet suivant", "it": "prossima scheda", "de": "nächster Tab", "nl": "volgende tabblad", "pl": "następna karta", "cs": "další panel", "sk": "ďalší panel"],
+        "stop listening": [
+            "pt": "para de ouvir", "es": "deja de escuchar", "fr": "arrête d'écouter", "it": "smetti di ascoltare", "de": "hör auf zuzuhören", "nl": "stop met luisteren", "pl": "przestań słuchać", "cs": "přestaň poslouchat", "sk": "prestaň počúvať"],
+        "stop": ["pt": "para", "es": "para", "fr": "arrête", "it": "ferma", "de": "stopp", "nl": "stop", "pl": "stój", "cs": "stůj", "sk": "stoj"],
+        "open this": ["pt": "abre isso", "es": "abre esto", "fr": "ouvre ça", "it": "apri questo", "de": "öffne das hier", "nl": "open dit", "pl": "otwórz ten plik", "cs": "otevři tohle", "sk": "otvor toto"],
+
         // MARK: questions
         "Yes": ["pt": "Sim", "es": "Sí", "fr": "Oui", "it": "Sì", "de": "Ja", "nl": "Ja", "pl": "Tak", "cs": "Ano", "sk": "Áno"],
         "No": ["pt": "Não", "es": "No", "fr": "Non", "it": "No", "de": "Nein", "nl": "Nee", "pl": "Nie", "cs": "Ne", "sk": "Nie"],
@@ -55,9 +74,9 @@ public enum Lines {
         "Listening…": ["pt": "Ouvindo…", "es": "Escuchando…", "fr": "J'écoute…", "it": "Ascolto…", "de": "Ich höre zu…", "nl": "Ik luister…", "pl": "Słucham…", "cs": "Poslouchám…", "sk": "Počúvam…"],
         "Release %@ to send": [
             "pt": "Solte %@ para enviar", "es": "Suelta %@ para enviar", "fr": "Relâchez %@ pour envoyer", "it": "Rilascia %@ per inviare", "de": "%@ loslassen zum Senden", "nl": "Laat %@ los om te versturen", "pl": "Puść %@, aby wysłać", "cs": "Pusť %@ pro odeslání", "sk": "Pusti %@ na odoslanie"],
-        "right ⌥": ["pt": "⌥ direito", "es": "⌥ derecho", "fr": "⌥ droit", "it": "⌥ destro", "de": "⌥ rechts", "nl": "rechter ⌥", "pl": "prawy ⌥", "cs": "pravý ⌥", "sk": "pravý ⌥"],
-        "right ⌘": ["pt": "⌘ direito", "es": "⌘ derecho", "fr": "⌘ droit", "it": "⌘ destro", "de": "⌘ rechts", "nl": "rechter ⌘", "pl": "prawy ⌘", "cs": "pravý ⌘", "sk": "pravý ⌘"],
-        "right ⌃": ["pt": "⌃ direito", "es": "⌃ derecho", "fr": "⌃ droit", "it": "⌃ destro", "de": "⌃ rechts", "nl": "rechter ⌃", "pl": "prawy ⌃", "cs": "pravý ⌃", "sk": "pravý ⌃"],
+        "right ⌥": ["pt": "⌥ direita", "es": "⌥ derecho", "fr": "⌥ droite", "it": "⌥ destro", "de": "⌥ rechts", "nl": "rechter ⌥", "pl": "prawy ⌥", "cs": "pravý ⌥", "sk": "pravý ⌥"],
+        "right ⌘": ["pt": "⌘ direita", "es": "⌘ derecho", "fr": "⌘ droite", "it": "⌘ destro", "de": "⌘ rechts", "nl": "rechter ⌘", "pl": "prawy ⌘", "cs": "pravý ⌘", "sk": "pravý ⌘"],
+        "right ⌃": ["pt": "⌃ direita", "es": "⌃ derecho", "fr": "⌃ droite", "it": "⌃ destro", "de": "⌃ rechts", "nl": "rechter ⌃", "pl": "prawy ⌃", "cs": "pravý ⌃", "sk": "pravý ⌃"],
         "Hold %@ and speak": [
             "pt": "Segure %@ e fale", "es": "Mantén %@ y habla", "fr": "Maintenez %@ et parlez", "it": "Tieni premuto %@ e parla", "de": "%@ halten und sprechen", "nl": "Houd %@ ingedrukt en spreek", "pl": "Przytrzymaj %@ i mów", "cs": "Podrž %@ a mluv", "sk": "Podrž %@ a hovor"],
         "I missed that. Say it again.": [

@@ -118,12 +118,12 @@ private struct Sidebar: View {
                 Button { page = p } label: {
                     HStack(spacing: Space.s + 2) {
                         IconTile(symbol: p.symbol, tint: p.tint, size: 22)
-                        Text(p.title).font(.system(size: 13, weight: page == p ? .semibold : .regular))
+                        Text(Interface.say(p.title)).font(.system(size: 13, weight: page == p ? .semibold : .regular))
                         Spacer(minLength: 0)
                         if p == .home, missing > 0 {
                             Text("\(missing)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                                 .frame(minWidth: 18, minHeight: 18).background(Color.orange, in: Capsule())
-                                .accessibilityLabel("\(missing) setup \(missing == 1 ? "step" : "steps") left")
+                                .accessibilityLabel(Interface.say("Setup steps left: %@", "\(missing)"))
                         }
                     }
                     .padding(.horizontal, Space.s).padding(.vertical, 6)
@@ -153,8 +153,8 @@ private struct PageHeader: View {
     let title: String, line: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.pageTitle).accessibilityAddTraits(.isHeader)
-            Text(line).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Interface.say(title)).font(.pageTitle).accessibilityAddTraits(.isHeader)
+            Text(Interface.say(line)).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -165,16 +165,17 @@ private struct HomePage<M: DiveModel>: View {
     @ObservedObject var engine: M
     let permissions: Permissions
     let open: (Page) -> Void
-    private let tips: [(symbol: String, label: String, say: String)] = [
-        ("app.badge", "Open", "“open Notes”"), ("magnifyingglass", "Search", "“search Wikipedia for Saturn”"),
-        ("cursorarrow.click.2", "Click", "“click Save”"), ("arrow.up.and.down", "Move", "“scroll down”, “next tab”"),
-    ]
+    /// The words to say are in the language the owner speaks, which can be another one than the window's.
+    private var tips: [(symbol: String, label: String, say: [String])] {
+        [("app.badge", "Open", ["open Notes"]), ("magnifyingglass", "Search", ["search Wikipedia for Saturn"]),
+         ("cursorarrow.click.2", "Click", ["click Save"]), ("arrow.up.and.down", "Move", ["scroll down", "next tab"])]
+    }
 
     private var aiName: String {
         let ai = engine.ai
         let name = switch ai.kind { case .claude: "Claude plan"; case .chatgpt: "ChatGPT plan"; case .local: "Local model"; case .api: "API key" }
         let model = ai.model.trimmingCharacters(in: .whitespaces)
-        return model.isEmpty ? name : "\(name), \(model)"
+        return model.isEmpty ? name : "\(Interface.say(name)), \(model)"
     }
     private var shortcut: TalkShortcut { engine.talkKey.shortcut }
     private var needsSpeech: Bool { SpeechSetup.supported && !engine.speechInstalled }
@@ -187,12 +188,12 @@ private struct HomePage<M: DiveModel>: View {
                 HStack(spacing: Space.s) {
                     Text("Hold")
                     // The cap grows by a quarter without taking more room, so a long name needs more space around it.
-                    Keycap(shortcut.short, wide: true).scaleEffect(1.25).padding(.horizontal, shortcut.short.count > 7 ? CGFloat(shortcut.short.count) + 2 : 6)
+                    Keycap(shortcut.shown, wide: true).scaleEffect(1.25).padding(.horizontal, shortcut.shown.count > 7 ? CGFloat(shortcut.shown.count) + 2 : 6)
                     Text("and speak")
                 }
                 .font(.system(size: 26, weight: .semibold))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Hold \(shortcut.name) and speak")
+                .accessibilityLabel(Interface.say("Hold %@ and speak", shortcut.shownName))
                 Text("Let go to send. Click anything or press a key to stop.").font(.system(size: 13)).foregroundStyle(.secondary)
             }
         }
@@ -224,8 +225,8 @@ private struct HomePage<M: DiveModel>: View {
                     HStack(spacing: Space.s + 2) {
                         Image(systemName: tip.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.dive).frame(width: 20).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(tip.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                            Text(tip.say).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(Interface.say(tip.label)).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                            Text(tip.say.map { "“\(Lines.say($0, code: engine.language.code))”" }.joined(separator: ", ")).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.85)
                         }
                         Spacer(minLength: 0)
                     }
@@ -275,7 +276,7 @@ struct SpeechRow<M: DiveModel>: View {
         } else {
             switch setup.state {
             case .running(let step):
-                SettingRow("Installing Parakeet speech", symbol: "arrow.down", tint: .blue, detail: "\(step). Keep OsmoDive open; holding \(engine.talkKey.shortcut.short) still works meanwhile.") {
+                SettingRow("Installing Parakeet speech", symbol: "arrow.down", tint: .blue, detail: Interface.say("%@. Keep OsmoDive open; holding %@ still works meanwhile.", SpeechSetup.shown(step), engine.talkKey.shortcut.shown)) {
                     ProgressView().controlSize(.small)
                 }
             case .failed(let why):
@@ -301,6 +302,8 @@ struct SpeechRow<M: DiveModel>: View {
 /// Speech, hands-free, Instant mode, the Voice connector (Gemini Live, ElevenLabs, OpenAI Realtime), spoken replies and eye tracking.
 private struct ListeningPage<M: DiveModel>: View {
     @ObservedObject var engine: M
+    /// Words to say, in the language the owner speaks.
+    private func said(_ words: String) -> String { Lines.say(words, code: engine.language.code) }
     var body: some View {
         PageHeader(title: "Listening", line: "How OsmoDive hears you.")
         SettingsSection("Language") { LanguageRow(engine: engine) }
@@ -308,14 +311,14 @@ private struct ListeningPage<M: DiveModel>: View {
         SettingsSection("Speech") { SpeechRow(engine: engine, setup: engine.speechSetup) }
         SettingsSection("Hands-free", footer: engine.doubleTapHint) {
             ToggleRow(title: "Hands-free", symbol: "mic.fill", tint: .red,
-                      detail: engine.speechInstalled ? "Just talk. Say “stop listening” to end." : "Needs Parakeet speech first.",
+                      detail: engine.speechInstalled ? Interface.say("Just talk. Say “%@” to end.", said("stop listening")) : "Needs Parakeet speech first.",
                       isOn: Binding(get: { engine.handsFree }, set: { engine.switchHandsFree($0) }))
                 .disabled(!engine.speechInstalled && !engine.handsFree)
             RowDivider()
             ToggleRow(title: "Only listen after “OsmoDive”", symbol: "text.bubble.fill", tint: .indigo,
-                      detail: "Ignores talk that does not start with its name. “Stop” always works.", isOn: $engine.nameOnly)
+                      detail: Interface.say("Ignores talk that does not start with its name. “%@” always works.", said("stop")), isOn: $engine.nameOnly)
         }
-        SettingsSection("While you talk", footer: "Works when you hold right ⌥ and in hands-free.") {
+        SettingsSection("While you talk", footer: Interface.say("Works when you hold %@ and in hands-free.", engine.talkKey.shortcut.shown)) {
             ToggleRow(title: "Instant mode", symbol: "bolt.fill", tint: .yellow,
                       detail: "It acts while you still talk. Sending, deleting and paying wait until you finish.",
                       badge: "Beta", isOn: $engine.instant)
@@ -323,7 +326,7 @@ private struct ListeningPage<M: DiveModel>: View {
         VoiceSettings(engine: engine)
         SpokenRepliesSettings(engine: engine)
         SettingsSection("Eye tracking") {
-            SettingRow("Eye tracking", symbol: "eye.fill", tint: .teal, detail: "Say “open this” and look at it. Uses the camera while OsmoDive listens. Camera pictures stay on this Mac.", badge: "Experimental") {
+            SettingRow("Eye tracking", symbol: "eye.fill", tint: .teal, detail: Interface.say("Say “%@” and look at it. Uses the camera while OsmoDive listens. Camera pictures stay on this Mac.", said("open this")), badge: "Experimental") {
                 Toggle("Eye tracking", isOn: Binding(get: { engine.eyes }, set: { engine.setEyes($0) })).toggleStyle(.switch).labelsHidden().controlSize(.small)
             }
             if engine.eyes {
@@ -424,7 +427,7 @@ private struct GeneralPage: View {
             }
         }
         HStack {
-            Text("OsmoDive \(Updater.current.map { "version \($0)" } ?? "development build")").font(.rowDetail).foregroundStyle(.secondary)
+            Text(Updater.current.map { Interface.say("OsmoDive version %@", $0) } ?? Interface.say("OsmoDive development build")).font(.rowDetail).foregroundStyle(.secondary)
             Spacer()
             Button("Quit OsmoDive") { NSApp.terminate(nil) }
         }

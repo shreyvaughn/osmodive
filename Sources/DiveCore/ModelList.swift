@@ -14,7 +14,7 @@ public struct ModelList: Equatable, Sendable {
     /// One plain line when the chosen model is not a recommended one.
     public func note(for model: String) -> String? {
         let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !m.isEmpty && other.contains(m) ? "\(m) is not a recommended model. Requests may be slower." : nil
+        return !m.isEmpty && other.contains(m) ? Interface.say("%@ is not a recommended model. Requests may be slower.", m) : nil
     }
 
     /// Codex `model/list` rows, default first. Hidden rows go to `other`, except Codex's own review helpers, which cannot plan steps.

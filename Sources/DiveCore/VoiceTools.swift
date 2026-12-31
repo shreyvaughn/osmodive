@@ -73,7 +73,7 @@ public enum VoiceTools {
     /// What the settings show before a provider is used.
     public static func privacyNote(_ p: VoiceProvider) -> String {
         guard p != .local else { return "OsmoDive turns your speech into text on this Mac and speaks its own answers." }
-        return "Your voice goes to \(p.company), and so does what OsmoDive reads on screen when the model asks. \(p.company) bills you for it."
+        return Interface.say("Your voice goes to %@, and so does what OsmoDive reads on screen when the model asks. %@ bills you for it.", p.company, p.company)
     }
 }
 
