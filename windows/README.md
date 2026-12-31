@@ -13,7 +13,7 @@ OsmoDive is a Mac app first. This folder holds the Windows version, which is new
 - Ctrl+Alt+Space (Ctrl+Space and others in settings), or the tray icon, opens a box to type a request. If another app holds the combo, the next free one is used and settings say which.
 - The AI is your Claude plan, a local model (Ollama, LM Studio) or an API key (OpenAI, OpenRouter, Gemini, or another https address). Keys are saved encrypted for your Windows account in `%AppData%\OsmoDive\keys`.
 - Open apps from the Start menu and the Microsoft Store, home folders, and websites in the default browser.
-- Click controls by number or name, type text, press keys and shortcuts, scroll, read the text in the front window.
+- Click controls by number or name, type text, press keys and shortcuts, scroll, read the text in the front window (known password apps are left out). A plain field that looks like it wants a password or code asks first, unless you chose Never ask.
 - Starts when you sign in to Windows (on by default). Turn it off in settings under Startup, or in Task Manager. A copy run from the temp folder or a developer build does not add itself.
 - Ask before risky steps (the default), or Never ask. Password fields and dangerous commands are refused in both.
 - Any click or key press by you stops it. So does saying stop, locking the PC, or sleep.

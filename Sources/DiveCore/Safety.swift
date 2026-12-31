@@ -12,11 +12,18 @@ public enum Verdict: Equatable, Sendable {
 /// Every step from every lane passes here right before it runs.
 /// Rules follow Freefall's gate.py (MIT), with label checks added.
 public enum Safety {
-    private static let risky = #"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all)\b"#
+    private static let risky = #"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all|refund(?!\s+polic)|revoke|destroy|terminate|deactivate|force push|drop\s+(the\s+)?(database|table)|empty\s+(the\s+)?(recycle\s+)?bin|wire\s+(funds|money)|(close|cancel)\s+(my\s+|your\s+)?(account|subscription|membership|plan)|sign\s+(the\s+)?(contract|document|agreement))\b"#
     private static let shell = #"(?i)(rm\s+-[a-z]*r[a-z]*f|rm\s+-[a-z]*f[a-z]*r|\bsudo\b|\bmkfs\b|\bdd\s+if=|:\(\)\s*\{|curl[^|]*\|\s*(ba|z)?sh|wget[^|]*\|\s*(ba|z)?sh|\bdiskutil\s+erase|csrutil\s+disable)"#
+    /// Other ways to write the same commands: split flags, a download that is saved and then run, and a shell handed to the network.
+    /// Kept narrow, because a refusal holds in both modes. Anything broader typed in a code app still gets a question.
+    private static let shellMore = #"(?i)(\brm\s+(-\S+\s+){0,8}(-[a-z]*r[a-z]*|--recursive)\s+(-\S+\s+){0,8}(-[a-z]*f[a-z]*|--force)(?!\S)|\brm\s+(-\S+\s+){0,8}(-[a-z]*f[a-z]*|--force)\s+(-\S+\s+){0,8}(-[a-z]*r[a-z]*|--recursive)(?!\S)|\b(curl|wget)\b[^|]*\|\s*(da|k)sh\b|\b(?:curl|wget)\b[^\n]{0,300}?\s(?:-[a-z]*o|--output|--output-document|>)[\s=]*(?<saved>[^\s;&|]+)[^\n]{0,300}?(?:&&|;)\s*(?:ba|z|da|k)?sh\s+(?:\./)?\k<saved>(?![^\s;&|])|/dev/tcp/|\b(nc|ncat|netcat)\s[^\n|;]{0,120}?-[a-z]*e\s+\S*(sh|cmd|powershell)(\.exe)?(?!\S)|\bchmod\s+(-\S+\s+){0,8}-R\s+0?777\s+/(?!\S))"#
+    /// Labels of plain fields that hold a secret: a password that is shown, a code or a key. A wrong match only costs a question.
+    private static let secretLabels = #"(?i)(?<!\w)(password|passcode|passphrase|(api|secret|private|recovery) key|(api|access|auth) token|client secret|(verification|security|authentication|one[- ]time|two[- ]factor|2fa|recovery|backup) code|otp|totp|cvv2?|cvc2?|ssn|social security number|(recovery|seed) phrase|passwort|kennwort|mot de passe|contrase[nñ]a|wachtwoord|senha|has[lł]o|heslo)(?!\w)|^\W*((enter|your|card|new|confirm)\s+)*pin(\s+(code|number))?\W*$"#
+    /// Matched on bundle IDs and names.
+    private static let passwordApps = #"(?i)(1password|agilebits|bitwarden|keychain|com\.apple\.passwords|dashlane|lastpass|keepass|enpass|nordpass|proton[. ]?pass|strongbox|roboform|keepersecurity|callpod|authy|authenticator|yubico)"#
     private static let runs = #"(?i)\b(run|execute|debug|paste|play|start|launch|continue)\b"#
     /// Apps where typed or pasted text can run as code. Matched broadly: a wrong match only costs a question.
-    private static let codeApps = #"(?i)(term|shell|console|iterm|warp|kitty|ghostty|alacritty|wezterm|hyper|tabby|script|automator|vscode|vscodium|todesktop|cursor|windsurf|exafunction|jetbrains|com\.apple\.dt\.|xcode|zed|sublime|nova|textmate|bbedit|emacs|vim|android\.studio|anthropic|openai|raycast|alfred|shortcuts|workflow|keyboardmaestro|hammerspoon|bettertouchtool|jupyter|rstudio|docker)"#
+    private static let codeApps = #"(?i)(term|shell|console|iterm|warp|kitty|ghostty|alacritty|wezterm|hyper|tabby|script|automator|vscode|vscodium|todesktop|cursor|windsurf|exafunction|jetbrains|com\.apple\.dt\.|xcode|zed|sublime|nova|textmate|bbedit|emacs|vim|android\.studio|anthropic|openai|raycast|alfred|shortcuts|workflow|keyboardmaestro|hammerspoon|bettertouchtool|jupyter|rstudio|docker|org\.python\.|putty|dbeaver|tableplus|pgadmin|opencode|antigravity)"#
     /// The same in the other languages, matched on folded text (Words.fold).
     private static let riskyAbroad = Words.pattern(Words.risky)
     private static let runsAbroad = Words.pattern(Words.runs)
@@ -31,6 +38,24 @@ public enum Safety {
 
     /// Typed text reaches a shell in these apps, so every entry is shown and asked.
     public static func runsCode(_ bundle: String) -> Bool { bundle.isEmpty || hit(codeApps, bundle) }
+
+    /// Apps that hold passwords or sign-in codes. They never go into a picture and are not read out.
+    public static func isPasswordApp(_ bundle: String) -> Bool { hit(passwordApps, bundle) }
+
+    /// A one-line field whose name says it holds a secret. Messages, documents and searches never count.
+    static func secretField(_ field: Target?) -> Bool {
+        guard let field, field.role == "field" else { return false }
+        return hit(secretLabels, field.label.precomposedStringWithCompatibilityMapping)
+    }
+
+    /// Text the way a shell could end up reading it: wide letters made plain, invisible marks, quotes and escapes taken out.
+    static func shellText(_ text: String) -> String {
+        let seen = text.precomposedStringWithCompatibilityMapping.unicodeScalars.filter { $0.properties.generalCategory != .format }
+        return String(String.UnicodeScalarView(seen))
+            .replacingOccurrences(of: #"\\\r?\n"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\$\{?IFS\}?(\$\d)?"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"[\\'"`]"#, with: "", options: .regularExpression)
+    }
 
     /// Apps for writing a document. Return in the text only starts a new line there: nothing can be sent or submitted with it.
     private static let documents: Set<String> = ["com.apple.Notes", "com.apple.TextEdit", "com.apple.Stickies", "com.apple.journal",
@@ -94,7 +119,8 @@ public enum Safety {
         let said = Set(Router.key(request.lowercased().replacingOccurrences(of: " dot ", with: ".")).split(separator: " "))
         let named: Bool
         if site.contains(".") {
-            guard let exact = saidAddress(site, request) else { return .deny("I only open addresses you say.") }
+            // Only a plain address: no other scheme, no hidden characters and no letters that look like others.
+            guard Sites.name(site) != nil, let exact = saidAddress(site, request) else { return .deny("I only open addresses you say.") }
             named = exact
         } else {
             named = said.contains(Substring(site)) || (site == "google" && !query.isEmpty) || (site == "x" && said.contains("twitter"))
@@ -200,13 +226,15 @@ public enum Safety {
             return .allow
         case .type(_, let text):
             if (target ?? focus)?.role == "password" { return .deny("I never type into password fields.") }
-            let plain = text.replacingOccurrences(of: #"\$\{?IFS\}?"#, with: " ", options: .regularExpression)
-                .replacingOccurrences(of: #"[\\'"`]"#, with: "", options: .regularExpression)
-            if hit(shell, plain) { return .deny("That text is a dangerous shell command.") }
+            let plain = shellText(text)
+            if hit(shell, plain) || hit(shellMore, plain) { return .deny("That text is a dangerous shell command.") }
             if runsCode(bundle) {
                 if text.count > 300 { return .deny("That is too much text to check for this app.") }
                 if text.unicodeScalars.contains(where: hidden) { return .deny("I only type one plain line at a time in this app.") }
                 return .confirm(Lines.say("Type this here? %@", text))
+            }
+            if let field = target ?? focus, secretField(field) {
+                return .confirm(Lines.say("Type into “%@”? It looks like a field for a password or code.", shown(String(field.label.prefix(60)))))
             }
             if text.contains(where: \.isNewline), !inDocument(target ?? focus, bundle) { return .confirm(Lines.say("Type several lines? Line breaks can send a message.")) }
             return .allow

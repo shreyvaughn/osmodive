@@ -9,7 +9,7 @@ enum Look {
 
     /// Apps whose content never goes into a picture.
     static func secret(_ bundle: String) -> Bool {
-        bundle.range(of: #"(?i)(1password|agilebits|bitwarden|keychain|com\.apple\.passwords|dashlane|lastpass|keepass|enpass|nordpass|proton\.pass|strongbox)"#, options: .regularExpression) != nil
+        Safety.isPasswordApp(bundle)
     }
 
     /// The open windows, front to back. Owners and places only: titles would need a permission and can be private.

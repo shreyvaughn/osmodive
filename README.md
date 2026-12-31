@@ -173,7 +173,7 @@ We have not found a local model we can recommend yet. Tested with Ollama 0.40.11
 The [built-in voice commands](#built-in-voice-commands) need no model.
 
 ## Two modes
-- **Ask before risky steps** (default): sending, deleting and paying wait for your Yes. In hands-free, OsmoDive reads the question out loud when spoken replies are on, and "no" always works. Yes needs a click, or your voice while you hold the talk key, because the microphone hears other people too. You can also say what is wrong or what to do instead: "no, the other one" drops that step and changes the request.
+- **Ask before risky steps** (default): sending, deleting and paying wait for your Yes. So does typing into a plain field that looks like it wants a password or code. In hands-free, OsmoDive reads the question out loud when spoken replies are on, and "no" always works. Yes needs a click, or your voice while you hold the talk key, because the microphone hears other people too. You can also say what is wrong or what to do instead: "no, the other one" drops that step and changes the request.
 - **Never ask:** every step runs, including sending, deleting and paying.
 
 Password fields and dangerous shell text are refused in both. So are web addresses you did not say: it searches for them instead. With "Never ask" it types in a terminal, code editor or AI app only when you name that app or it was in front when you spoke. Requests from a connected voice model always ask before risky steps, even with "Never ask" on, and they never type an email address, phone number or web address you did not say. These checks are rules written in code. They lower the risk, and they cannot catch everything.
@@ -182,7 +182,7 @@ Password fields and dangerous shell text are refused in both. So are web address
 Simple commands send nothing. For everything else, your chosen AI gets:
 - your request, and up to eight earlier ones with their app, window title and result
 - the name of the app in front, the names of your installed apps, and the names of visible controls (a list row can contain an email subject, for example)
-- the visible text of the window in front, when the request needs reading. With "Faster answers about the screen" on (off by default), it goes along with a question at once, except from known password apps
+- the visible text of the window in front, when the request needs reading, except from known password apps. With "Faster answers about the screen" on (off by default), it goes along with a question at once
 - the names and places of your open windows, when you talk about where something is
 - a picture of one window or the whole screen, only with "Look at pictures" on and only when a request needs to see. It can hold anything visible there, such as messages. OsmoDive leaves its own window and known password apps out, and never saves a picture to disk
 

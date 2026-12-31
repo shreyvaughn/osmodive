@@ -754,7 +754,10 @@ internal sealed class Engine
             }
             if (!again) { finished = true; break; }
             shot = await Settled(j);
-            if (reading)
+            // Password apps stay out, the same as on the Mac. The AI hears why, so it can tell the owner.
+            if (reading && Safety.IsPasswordApp(shot.Bundle))
+                history.Add("failed: " + (lastMiss = $"{shot.App} holds passwords, so OsmoDive does not read it out."));
+            else if (reading)
                 foreach (var line in shot.Blocked ? new List<string>() : await Task.Run(() => screen.Words(shot.Front), token))
                     if (!text.Contains(line)) text.Add(line);
         }
