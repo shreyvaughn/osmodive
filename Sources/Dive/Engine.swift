@@ -371,6 +371,11 @@ private final class NoBrain: Brain {
         if heldSince.duration(to: .now) < .seconds(8) { quietUntil = max(quietUntil, .now + .milliseconds(text.isEmpty ? 700 : 1500)) }
     }
 
+    /// Without echo cancelling, comparing words is not enough to act on. While it talks, only its name or "stop" counts.
+    private func deaf(_ text: String) -> Bool {
+        (speaker.isAudible || speaker.paused) && !mic.echoCancelled && OpenTalk.direct(text) == nil && ![.stop, .off].contains(OpenTalk.kind(text))
+    }
+
     /// What the owner said, without OsmoDive's own voice. Nil when the microphone heard only that.
     private func own(_ heard: String) -> String? {
         let said = speaker.said(since: speechAt)
@@ -386,6 +391,7 @@ private final class NoBrain: Brain {
     private func partial(_ heard: String, paused: Bool) {
         guard handsFree else { return follow(heard, paused: paused) }
         guard let text = own(heard) else { over = ""; ahead.miss = "speaking"; mic.echoed(); return }
+        if deaf(text) { ahead.miss = "speaking"; return }
         if nameOnly, calledUntil < .now, OpenTalk.direct(text) == nil { return }
         // The owner talks over it, so it is quiet. "Okay" and the like only show that they listen.
         defer { over = text }
@@ -679,7 +685,7 @@ private final class NoBrain: Brain {
         defer { if mine { speaker.drop() } else { speaker.resume() } }
         guard handsFree else { return }
         // Dive must not answer its own voice.
-        guard var text = own(words) else { return }
+        guard var text = own(words), !deaf(text) else { return }
         // The owner stopped everything part way through these words.
         if said.hushed { return }
         var instead: Job?
@@ -986,7 +992,7 @@ private final class NoBrain: Brain {
                 try? await sleepMS(100)
                 guard let self, !j.ended, !j.mark.said, !j.mark.ignored, j.task?.isCancelled == false else { return }
                 // Never talk over the owner, a question or another request.
-                guard self.talks,
+                guard self.talks, !self.handsFree || self.mic.echoCancelled,
                       self.jobs.count == 1, self.question == nil, !self.listening, self.quietUntil < .now, !self.speaker.isSpeaking else { continue }
                 // Heard means the AI has answered, so the words were a request and not talk in the room.
                 guard let line = talk.line(at: j.released.duration(to: .now).ms / 1000, acted: j.mark.first != nil, sure: j.direct || !self.handsFree || j.mark.brain != nil,
