@@ -12,6 +12,14 @@ public enum Lines {
         return pieces.enumerated().map { i, piece in i == 0 ? piece : (parts.indices.contains(i - 1) ? parts[i - 1] : "") + piece }.joined()
     }
 
+    /// What the voice says for an error, which is made in English. Read by a voice of another language it is hard to follow,
+    /// so one that has no translation here is not read: the voice says where to look.
+    public static func aloud(_ error: String, code: String = SpeechLanguage.current.code) -> String {
+        if code == "en" { return error }
+        let own = say(error, code: code)
+        return own != error ? own : say("That did not work. The reason is on the screen.", code: code)
+    }
+
     static let all: [String: [String: String]] = [
         // MARK: questions
         "Yes": ["pt": "Sim", "es": "Sí", "fr": "Oui", "it": "Sì", "de": "Ja", "nl": "Ja", "pl": "Tak", "cs": "Ano", "sk": "Áno"],
@@ -103,6 +111,12 @@ public enum Lines {
             "pt": "Rolando. Diga mais rápido, mais devagar ou para.", "es": "Desplazando. Di más rápido, más despacio o para.", "fr": "Défilement. Dites plus vite, moins vite ou arrête.", "it": "Scorro. Di' più veloce, più piano o ferma.",
             "de": "Scrolle. Sag schneller, langsamer oder stopp.", "nl": "Scrollt. Zeg sneller, langzamer of stop.", "pl": "Przewijam. Powiedz szybciej, wolniej albo stop.", "cs": "Scrolluji. Řekni rychleji, pomaleji nebo stop.", "sk": "Scrollujem. Povedz rýchlejšie, pomalšie alebo stop."],
         "That is the end.": ["pt": "Chegou ao fim.", "es": "Ese es el final.", "fr": "C'est la fin.", "it": "È la fine.", "de": "Das ist das Ende.", "nl": "Dat is het einde.", "pl": "To już koniec.", "cs": "To je konec.", "sk": "To je koniec."],
+        "I did not take that as a request.": [
+            "pt": "Não entendi isso como um pedido.", "es": "No lo he entendido como una petición.", "fr": "Je n'ai pas compris cela comme une demande.", "it": "Non l'ho intesa come una richiesta.",
+            "de": "Das habe ich nicht als Auftrag verstanden.", "nl": "Dat heb ik niet als verzoek opgevat.", "pl": "To nie zabrzmiało jak prośba.", "cs": "Neznělo to jako požadavek.", "sk": "Neznelo to ako požiadavka."],
+        "That did not work. The reason is on the screen.": [
+            "pt": "Não deu certo. O motivo está na tela.", "es": "No ha funcionado. El motivo está en la pantalla.", "fr": "Ça n'a pas marché. La raison est à l'écran.", "it": "Non ha funzionato. Il motivo è sullo schermo.",
+            "de": "Das hat nicht geklappt. Der Grund steht auf dem Bildschirm.", "nl": "Dat is niet gelukt. De reden staat op het scherm.", "pl": "Nie udało się. Powód jest na ekranie.", "cs": "Nepovedlo se to. Důvod je na obrazovce.", "sk": "Nepodarilo sa to. Dôvod je na obrazovke."],
         "Heard, not done: “%@”": ["pt": "Ouvi, mas não fiz: “%@”", "es": "Oído, pero no hecho: “%@”", "fr": "Entendu, mais pas fait : “%@”", "it": "Sentito, ma non fatto: “%@”", "de": "Gehört, nicht gemacht: “%@”", "nl": "Gehoord, niet gedaan: “%@”", "pl": "Usłyszane, niezrobione: “%@”", "cs": "Slyšeno, neprovedeno: “%@”", "sk": "Počuté, nevykonané: “%@”"],
         "Say “OsmoDive” first to make sure.": [
             "pt": "Diga “OsmoDive” antes, para garantir.", "es": "Di “OsmoDive” antes para asegurarte.", "fr": "Dites d'abord “OsmoDive” pour être sûr.", "it": "Di' prima “OsmoDive” per sicurezza.", "de": "Sag zuerst “OsmoDive”, um sicherzugehen.",

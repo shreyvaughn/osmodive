@@ -340,3 +340,16 @@ private func talk(_ t: inout ProgressTalk, _ s: Double, acted: Bool = false, sur
     #expect(!same("https://api.elevenlabs.io/v1", "http://api.elevenlabs.io/v1"))
     #expect(!SpokenWire.sameServer(nil, URL(string: "https://example.com")))
 }
+
+@Test func wordsLeftAloneAreAnsweredOnceUntilItDidSomething() {
+    var l = LeftAlone()
+    // A video or other people go on talking: no second time.
+    let room = (0..<3).map { _ in l.speaks(sure: false) }
+    #expect(room == [true, false, false])
+    // The name first, or the talk key: always an answer.
+    let named = [l.speaks(sure: true), l.speaks(sure: true), l.speaks(sure: false)]
+    #expect(named == [true, true, false])
+    l.didSomething()
+    let later = (0..<2).map { _ in l.speaks(sure: false) }
+    #expect(later == [true, false])
+}

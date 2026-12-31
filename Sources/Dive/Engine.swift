@@ -104,6 +104,7 @@ private final class NoBrain: Brain {
     private var waiting: [String] = []
     private var awakeToken: NSObjectProtocol?
     private var lastUse = ContinuousClock.now
+    private var leftAlone = LeftAlone()
     /// Spoken replies. Replaces the line it is saying with a new one.
     let speaker = Speaker()
     private(set) lazy var mic = OpenMic(parakeet)
@@ -247,7 +248,7 @@ private final class NoBrain: Brain {
         voice.parakeet = parakeet
         voice.locale = language.id
         voice.onText = { [weak self] t in if let self, self.listening, self.question == nil, !t.isEmpty { self.status = t } }
-        voice.onError = { [weak self] m in self?.listening = false; self?.dropLive(); self?.finish(m) }
+        voice.onError = { [weak self] m in self?.listening = false; self?.dropLive(); self?.sayMiss(Lines.aloud(m), shown: m); self?.finish(m) }
         voice.onPhrase = { [weak self] text, _ in self?.handle(text) }
         voice.onHoldFinished = { [weak self] in
             guard let self else { return }
@@ -270,7 +271,13 @@ private final class NoBrain: Brain {
         mic.onPartial = { [weak self] text, paused in self?.partial(text, paused: paused) }
         mic.onWords = { [weak self] text, quiet in self?.heard(text, quiet: quiet) }
         mic.onCleared = { [weak self] in self?.dropLive() }
-        mic.onMissed = { [weak self] in self?.dropLive(); if let self, !self.running, !self.nameOnly { self.finish("I missed that. Say it again.") } }
+        mic.onMissed = { [weak self] in
+            self?.dropLive()
+            guard let self, !self.running, !self.nameOnly else { return }
+            let line = "I missed that. Say it again."
+            if self.leftAlone.speaks(sure: false) { self.sayMiss(Lines.aloud(line), shown: line) }
+            self.finish(line)
+        }
         mic.onHeld = { [weak self] other in
             guard let self, self.handsFree else { return }
             self.begin()
@@ -968,8 +975,18 @@ private final class NoBrain: Brain {
         }
     }
 
+    /// Says that a request did nothing, and why. The owner may not be looking at the overlay, and silence sounds like a fault.
+    /// `shown` is the line in the overlay, which stays up while the voice speaks.
+    private func sayMiss(_ words: String, shown: String) {
+        guard speaker.settings.when.speaks(handsFree: handsFree) else { return }
+        aloud = shown; speaker.say(words, language: language.id)
+    }
+
     private func ended(_ j: Job, _ failure: String? = nil) {
         j.ended = true
+        if j.mark.steps > 0 || j.mark.said { leftAlone.didSomething() }
+        // A connected voice model hears about it through onEnded and tells the owner itself.
+        if let failure, j.owner == nil { sayMiss(Lines.aloud(failure), shown: failure) }
         jobs.removeAll { $0 === j }; refresh()
         if j.mark.steps > 0 { lastUse = .now }
         // The next request may depend on the one that failed, such as "send it" after a missed chat.
@@ -1604,7 +1621,13 @@ private final class NoBrain: Brain {
         // Silence looked like a fault. Say that the words were heard and left alone.
         if mark.steps == 0, !mark.said {
             mark.ignored = true
-            show(Lines.say("Heard, not done: “%@”", String(request.prefix(60))) + (handsFree ? ". " + Lines.say("Say “OsmoDive” first to make sure.") : ""))
+            let how = handsFree ? Lines.say("Say “OsmoDive” first to make sure.") : ""
+            let line = Lines.say("Heard, not done: “%@”", String(request.prefix(60))) + (how.isEmpty ? "" : ". " + how)
+            show(line)
+            // Shorter than the overlay: the owner knows what they said.
+            if job.owner == nil, leftAlone.speaks(sure: job.direct || !handsFree) {
+                sayMiss(Lines.say("I did not take that as a request.") + (how.isEmpty || job.direct ? "" : " " + how), shown: line)
+            }
         }
         log()
     }

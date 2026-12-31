@@ -67,6 +67,20 @@ public struct SpokenReplies: Codable, Equatable, Sendable {
     }
 }
 
+/// Whether the voice says that words were heard but left alone. An open microphone also hears other people and videos, so there it
+/// says so once, and then stays quiet until a request did something again. Words that were surely for OsmoDive always get an answer.
+public struct LeftAlone: Equatable, Sendable {
+    private var told = false
+    public init() {}
+    /// `sure`: the owner said the name first or held the talk key.
+    public mutating func speaks(sure: Bool) -> Bool {
+        if sure { return true }
+        defer { told = true }
+        return !told
+    }
+    public mutating func didSomething() { told = false }
+}
+
 /// The voice that speaks the replies.
 public enum SpokenVoice: Codable, Equatable, Sendable {
     /// A macOS voice. Nil is automatic, and VoiceRanking.mac is the voice the owner chose for the whole Mac.

@@ -61,3 +61,10 @@ import Testing
     #expect(Sites.url("wikipedia", "", code: "en")?.absoluteString == "https://en.wikipedia.org/")
     #expect(Sites.url("google", "", code: "pt")?.absoluteString == "https://www.google.com/")
 }
+
+@Test func anErrorIsReadOnlyInTheLanguageOfTheVoice() {
+    let known = "Not done. You did not confirm.", unknown = "An error nobody translated."
+    #expect(Lines.aloud(unknown, code: "en") == unknown && Lines.aloud(known, code: "en") == known)
+    #expect(Lines.aloud(known, code: "pt") == "Não fiz. Faltou você confirmar.")
+    for code in SpeechLanguage.codes where code != "en" { #expect(!Lines.aloud(unknown, code: code).contains(unknown) && Lines.aloud(unknown, code: code) != Lines.aloud(unknown, code: "en"), "\(code)") }
+}
