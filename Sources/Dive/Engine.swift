@@ -1621,7 +1621,12 @@ private final class NoBrain: Brain {
                 } : nil)
             } else { shot = try await look() }
             if moved, !reading, seeing == nil, !listing, job.doing != .retrying { job.doing = .checking(shot.app) }
-            if reading { for line in await words(shot) where !text.contains(line) { text.append(line) } }
+            if reading {
+                // Password apps stay out, the same as with pictures. The AI hears why, so it can tell the owner.
+                if Look.secret(shot.bundle) || panel.map({ Look.secret($0.bundle) }) == true {
+                    lastMiss = "\(shot.app) holds passwords, so OsmoDive does not read it out."; history.append("failed: " + lastMiss!)
+                } else { for line in await words(shot) where !text.contains(line) { text.append(line) } }
+            }
             job.picture = nil
             if let whole = seeing {
                 do {

@@ -23,7 +23,7 @@ public static class Safety
 {
     private const RegexOptions O = RegexOptions.CultureInvariant;
 
-    private static readonly Regex Risky = new(@"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all)\b", O);
+    private static readonly Regex Risky = new(@"(?i)\b(send|reply all|forward|delete|remove|erase|trash|discard|don['’]?t save|pay|buy|purchase|order|checkout|check out|subscribe|unsubscribe|transfer|withdraw|donate|submit|post|publish|tweet|share|invite|confirm|approve|accept|agree|authorize|allow|grant|install|uninstall|reset|format|sign out|log out|shut down|restart|deploy|merge|overwrite|replace|clear all|refund(?!\s+polic)|revoke|destroy|terminate|deactivate|force push|drop\s+(the\s+)?(database|table)|empty\s+(the\s+)?(recycle\s+)?bin|wire\s+(funds|money)|(close|cancel)\s+(my\s+|your\s+)?(account|subscription|membership|plan)|sign\s+(the\s+)?(contract|document|agreement))\b", O);
 
     // Mac original: the first line below (rm -rf, sudo, mkfs, dd, fork bomb, curl or wget piped to a shell, the Mac disk tools).
     // The second line adds PowerShell and cmd patterns for Windows.
@@ -36,6 +36,15 @@ public static class Safety
         @"|\bformat-volume\b|\bclear-disk\b|\bremove-partition\b|\bshutdown(\.exe)?\b[^\n]*\s[/-][srpf]\b|\bnet(\.exe)?\s+(user|localgroup)\b|\bschtasks(\.exe)?\b[^\n]*[/-]create\b" +
         @"|\bwmic\b|\btakeown\b|\bicacls\b|\breg(\.exe)?\s+(add|import|load|restore)\b|\brundll32\b|\bregsvr32\b)", O);
 
+    /// <summary>
+    /// Other ways to write the same commands: split flags, a download that is saved and then run, and a shell handed to the network.
+    /// Kept narrow, because a refusal holds in both modes. Anything broader typed in a code app still gets a question.
+    /// </summary>
+    private static readonly Regex ShellMore = new(@"(?i)(\brm\s+(-\S+\s+){0,8}(-[a-z]*r[a-z]*|--recursive)\s+(-\S+\s+){0,8}(-[a-z]*f[a-z]*|--force)(?!\S)|\brm\s+(-\S+\s+){0,8}(-[a-z]*f[a-z]*|--force)\s+(-\S+\s+){0,8}(-[a-z]*r[a-z]*|--recursive)(?!\S)|\b(curl|wget)\b[^|]*\|\s*(da|k)sh\b|\b(?:curl|wget)\b[^\n]{0,300}?\s(?:-[a-z]*o|--output|--output-document|>)[\s=]*(?<saved>[^\s;&|]+)[^\n]{0,300}?(?:&&|;)\s*(?:ba|z|da|k)?sh\s+(?:\./)?\k<saved>(?![^\s;&|])|/dev/tcp/|\b(nc|ncat|netcat)\s[^\n|;]{0,120}?-[a-z]*e\s+\S*(sh|cmd|powershell)(\.exe)?(?!\S)|\bchmod\s+(-\S+\s+){0,8}-R\s+0?777\s+/(?!\S))", O);
+
+    /// <summary>Labels of plain fields that hold a secret: a password that is shown, a code or a key. A wrong match only costs a question.</summary>
+    private static readonly Regex SecretLabels = new(@"(?i)(?<!\w)(password|passcode|passphrase|(api|secret|private|recovery) key|(api|access|auth) token|client secret|(verification|security|authentication|one[- ]time|two[- ]factor|2fa|recovery|backup) code|otp|totp|cvv2?|cvc2?|ssn|social security number|(recovery|seed) phrase|passwort|kennwort|mot de passe|contrase[nñ]a|wachtwoord|senha|has[lł]o|heslo)(?!\w)|^\W*((enter|your|card|new|confirm)\s+)*pin(\s+(code|number))?\W*$", O);
+
     private static readonly Regex Runs = new(@"(?i)\b(run|execute|debug|paste|play|start|launch|continue)\b", O);
 
     // Mac original: bundle IDs (com.apple.dt., iterm, raycast, xcode, automator, shortcuts, keyboardmaestro...). Windows matches executable names.
@@ -44,17 +53,43 @@ public static class Safety
         @"(?i)(windowsterminal|\bwt\.exe|cmd\.exe|powershell|pwsh|\bwsl|bash|conhost|mintty|wezterm|alacritty|hyper|tabby|warp|kitty|ghostty|" +
         @"\bpythonw?\b|\bpy\.exe|\bnode\.exe|\bssh\.exe|diskpart|cscript|wscript|mshta|\bruby|\birb\b|perl|\bphp|sqlcmd|\bpsql|\bmysql|" +
         @"\bcode\b|vscode|vscodium|cursor|windsurf|devenv|rider|idea|pycharm|webstorm|sublime_text|notepad\+\+|\bzed\b|" +
-        @"claude|chatgpt|codex|autohotkey|powertoys|powerautomate|pad\.console|taskscheduler|taskschd|regedit|\bmmc\b|jupyter|rstudio|docker|" +
+        @"claude|chatgpt|codex|autohotkey|powertoys|powerautomate|pad\.console|taskscheduler|taskschd|regedit|\bmmc\b|jupyter|rstudio|docker|putty|mobaxterm|dbeaver|datagrip|tableplus|pgadmin|opencode|antigravity|" +
         // Start and Windows search: typed words plus Return run a program, like the Run box.
         @"searchhost|searchapp|searchui|startmenuexperiencehost)", O);
 
     private static readonly Regex GuardedApps = new(
         @"(?i)\b(terminal|command prompt|powershell|windows powershell|cmd|registry editor|task scheduler|settings|credential manager|disk management|computer management|group policy|local group policy|services|warp|wezterm|alacritty|hyper|mintty|console|script editor|autohotkey)", O);
 
-    private static readonly Regex PasswordApps = new(@"(?i)(1password|agilebits|bitwarden|keepassxc|keepass|dashlane|lastpass|enpass|nordpass|proton ?pass|roboform|keeper|credential manager|credentialuibroker)", O);
+    private static readonly Regex PasswordApps = new(@"(?i)(1password|agilebits|bitwarden|keepassxc|keepass|dashlane|lastpass|enpass|nordpass|proton ?pass|roboform|keeper|credential manager|credentialuibroker|strongbox|authy|authenticator|yubico)", O);
 
     /// <summary>Apps that hold passwords. A picture of one is never taken.</summary>
     public static bool IsPasswordApp(string nameOrExe) => PasswordApps.IsMatch(nameOrExe);
+
+    /// <summary>A one-line field whose name says it holds a secret. Messages, documents and searches never count.</summary>
+    internal static bool SecretField(Target? field) => field is { Role: "field" } && SecretLabels.IsMatch(Compatible(field.Label));
+
+    /// <summary>Wide letters and digits made plain. Broken text, which cannot be converted, stays as it is.</summary>
+    private static string Compatible(string text)
+    {
+        try { return text.Normalize(NormalizationForm.FormKC); }
+        catch (ArgumentException) { return text; }
+    }
+
+    /// <summary>Text the way a shell could end up reading it: wide letters made plain, invisible marks, quotes and escapes taken out.</summary>
+    internal static string ShellText(string text)
+    {
+        var sb = new StringBuilder();
+        foreach (var r in Compatible(text).EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(r) == UnicodeCategory.Format) continue;
+            // PowerShell reads the longer dashes as a plain one.
+            sb.Append(r.Value is >= 0x2013 and <= 0x2015 ? "-" : r.ToString());
+        }
+        var plain = Regex.Replace(sb.ToString(), @"\\\r?\n", "", O);
+        plain = Regex.Replace(plain, @"\$\{?IFS\}?(\$[0-9])?", " ", O);
+        plain = Regex.Replace(plain, @"[\\'""`]", "", O);
+        return plain.Replace("^", ""); // cmd escapes such as r^m^d^i^r
+    }
 
     /// <summary>Typed text reaches a shell in these apps, so every entry is shown and asked.</summary>
     public static bool RunsCode(string bundle) => bundle.Length == 0 || CodeApps.IsMatch(bundle);
@@ -126,7 +161,8 @@ public static class Safety
         bool named;
         if (site.Contains('.'))
         {
-            if (SaidAddress(site, request) is not { } exact) return new Verdict.Deny("I only open addresses you say.");
+            // Only a plain address: no other scheme, no hidden characters and no letters that look like others.
+            if (Sites.Name(site) is null || SaidAddress(site, request) is not { } exact) return new Verdict.Deny("I only open addresses you say.");
             named = exact;
         }
         else named = said.Contains(site) || (site == "google" && query.Length > 0) || (site == "x" && said.Contains("twitter"));
@@ -183,16 +219,16 @@ public static class Safety
             case Step.Type t:
             {
                 if ((target ?? focus)?.Role == "password") return new Verdict.Deny("I never type into password fields.");
-                var plain = Regex.Replace(t.Text, @"\$\{?IFS\}?", " ", O);
-                plain = Regex.Replace(plain, @"[\\'""`]", "", O);
-                plain = plain.Replace("^", ""); // cmd escapes such as r^m^d^i^r
-                if (Shell.IsMatch(plain)) return new Verdict.Deny("That text is a dangerous shell command.");
+                var plain = ShellText(t.Text);
+                if (Shell.IsMatch(plain) || ShellMore.IsMatch(plain)) return new Verdict.Deny("That text is a dangerous shell command.");
                 if (RunsCode(bundle))
                 {
                     if (Core.Text.Count(t.Text) > 300) return new Verdict.Deny("That is too much text to check for this app.");
                     if (t.Text.EnumerateRunes().Any(Hidden)) return new Verdict.Deny("I only type one plain line at a time in this app.");
                     return new Verdict.Confirm($"Type this here? {t.Text}");
                 }
+                if ((target ?? focus) is { } field && SecretField(field))
+                    return new Verdict.Confirm($"Type into “{Shown(Core.Text.Prefix(field.Label, 60))}”? It looks like a field for a password or code.");
                 // A tab moves focus to the next control, so it counts like a line break.
                 if (t.Text.Any(Core.Text.IsNewline) || t.Text.Contains('\t')) return new Verdict.Confirm("Type several lines? Line breaks can send a message.");
                 return new Verdict.Allow();

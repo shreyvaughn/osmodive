@@ -34,6 +34,10 @@ public enum Lines {
             "pl": "Kliknąć “%@”? Tę nazwę podała tylko AI, na podstawie obrazu.", "cs": "Kliknout na “%@”? Takhle to pojmenovala jen AI podle obrázku.", "sk": "Kliknúť na “%@”? Takto to pomenovala len AI podľa obrázka."],
         "Type this here? %@": [
             "pt": "Digitar isto aqui? %@", "es": "¿Escribir esto aquí? %@", "fr": "Taper ceci ici ? %@", "it": "Scrivere questo qui? %@", "de": "Das hier eintippen? %@", "nl": "Dit hier typen? %@", "pl": "Wpisać to tutaj? %@", "cs": "Napsat sem tohle? %@", "sk": "Napísať sem toto? %@"],
+        "Type into “%@”? It looks like a field for a password or code.": [
+            "pt": "Digitar em “%@”? Parece um campo de senha ou código.", "es": "¿Escribir en “%@”? Parece un campo de contraseña o código.", "fr": "Écrire dans “%@” ? On dirait un champ de mot de passe ou de code.",
+            "it": "Scrivere in “%@”? Sembra un campo per una password o un codice.", "de": "In “%@” tippen? Das sieht nach einem Feld für ein Passwort oder einen Code aus.", "nl": "In “%@” typen? Dit lijkt een veld voor een wachtwoord of code.",
+            "pl": "Wpisać w “%@”? To wygląda na pole hasła lub kodu.", "cs": "Napsat do “%@”? Vypadá to jako pole pro heslo nebo kód.", "sk": "Napísať do “%@”? Vyzerá to ako pole pre heslo alebo kód."],
         "Type several lines? Line breaks can send a message.": [
             "pt": "Digitar várias linhas? A quebra de linha pode enviar a mensagem.", "es": "¿Escribir varias líneas? Un salto de línea puede enviar el mensaje.", "fr": "Taper plusieurs lignes ? Un retour à la ligne peut envoyer le message.",
             "it": "Scrivere più righe? Un a capo può inviare il messaggio.", "de": "Mehrere Zeilen eintippen? Ein Zeilenumbruch kann die Nachricht senden.", "nl": "Meerdere regels typen? Een nieuwe regel kan het bericht versturen.",
