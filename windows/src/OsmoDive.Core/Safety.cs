@@ -219,8 +219,9 @@ public static class Safety
             case Step.Type t:
             {
                 if ((target ?? focus)?.Role == "password") return new Verdict.Deny("I never type into password fields.");
-                var plain = ShellText(t.Text);
-                if (Shell.IsMatch(plain) || ShellMore.IsMatch(plain)) return new Verdict.Deny("That text is a dangerous shell command.");
+                // A backslash is an escape in one shell and part of a path in another, so the text is read both ways.
+                var readings = new[] { ShellText(t.Text), ShellText(t.Text.Replace('\\', '/')) };
+                if (readings.Any(r => Shell.IsMatch(r) || ShellMore.IsMatch(r))) return new Verdict.Deny("That text is a dangerous shell command.");
                 if (RunsCode(bundle))
                 {
                     if (Core.Text.Count(t.Text) > 300) return new Verdict.Deny("That is too much text to check for this app.");

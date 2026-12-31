@@ -29,6 +29,15 @@ public class SafetyChecksTests
     }
 
     [Fact]
+    public void FullPathsToDangerousCommandsAreRefused()
+    {
+        foreach (var text in new[] { @"C:\Windows\System32\rundll32.exe x.dll,Run", @"C:\Windows\System32\net.exe user x y /add", @"""C:\Windows\System32\net.exe"" user x y /add" })
+            Assert.True(Typing(text) == "deny", text);
+        foreach (var text in new[] { @"The file is in C:\Users\Ann\Documents\notes.txt", @"Open \\server\share\format guide.docx", @"C:\Windows\System32 is a folder", @"either\or" })
+            Assert.True(Typing(text) == "allow", text);
+    }
+
+    [Fact]
     public void EverydayTextIsStillTyped()
     {
         var fine = new[]
