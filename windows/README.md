@@ -15,7 +15,7 @@ OsmoDive is a Mac app first. This folder holds the Windows version, which is new
 - Open apps from the Start menu and the Microsoft Store, home folders, and websites in the default browser.
 - Click controls by number or name, type text, press keys and shortcuts, scroll, read the text in the front window.
 - Starts when you sign in to Windows (on by default). Turn it off in settings under Startup, or in Task Manager. A copy run from the temp folder or a developer build does not add itself.
-- Ask before risky steps (the default), or Never ask. Password fields and dangerous commands are refused in both.
+- Ask before risky steps (the default), or Never ask. Password fields and dangerous commands are refused in both. Buttons that send, pay, delete, buy, install or sign out ask first in the same 10 languages as on the Mac.
 - Any click or key press by you stops it. So does saying stop, locking the PC, or sleep.
 - A pill at the bottom of the screen shows what it does. It stays on one screen for a whole request and is left out of screenshots and screen recordings.
 - Problems are written to `%LOCALAPPDATA%\OsmoDive\logs\app.log` (what failed and where, never what you said or typed). The tray menu has Open logs.
