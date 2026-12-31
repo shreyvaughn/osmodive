@@ -369,6 +369,24 @@ private func typicalMiss(_ fit: GazeFit, turn: Double, shift: Double) -> Double 
     #expect(!lines[0].contains("You: ") && lines[7].contains("You: ") && lines.joined().count < 4800)
 }
 
+@Test func anAnswerTheOwnerTalkedOverIsNotKnownToThem() {
+    let line = "Three new messages, two need a reply today and one is about the meeting."
+    let at = (line as NSString).range(of: "reply").location
+    #expect(Done.missed(line, from: at) == "reply today and one is about the meeting.")
+    #expect(Done.missed(line, from: 0) == line && Done.missed(line, from: (line as NSString).range(of: "meeting").location) == nil && Done.missed(line, from: 999) == nil)
+    #expect(Done.missed("Já abri 👍🏽 o Notas e a lista", from: ("Já abri 👍🏽 o " as NSString).length) == "Notas e a lista")
+    var d = Done(id: 4, said: "what is new", app: "Mail", steps: ["read"], answer: line, end: "done")
+    #expect(Done.lines([(d, 0)])[0].contains("| You said: \"Three new messages"))
+    d.missed = Done.missed(line, from: at)
+    let cut = Done.lines([(d, 0)])[0]
+    #expect(cut.contains("You said: \"Three new messages, two need a\", then the owner talked over you and did not hear: \"reply today and one is about the meeting.\""), "\(cut)")
+    d.missed = line
+    #expect(Done.lines([(d, 0)])[0].contains("The owner talked before you could say: \"Three new"))
+    let long = String(repeating: "word ", count: 80).trimmingCharacters(in: .whitespaces)
+    var big = Done(id: 88, said: long, app: long, steps: [long], answer: long, end: "the owner stopped it"); big.title = long; big.missed = String(long.suffix(250))
+    #expect(Done.lines([(big, 120)])[0].count < 600, "the turn cuts longer lines")
+}
+
 @Test func interruptionsChangeTheRunningRequest() {
     for t in ["No, the other one.", "stop, use Safari instead", "Wait, not that one", "actually make it three", "Don't send it", "oh no I meant the second tab", "use the blue one instead"] { #expect(OpenTalk.corrects(t), "\(t)") }
     for t in ["open Notes", "then send it", "search for nothing else matters", "play some jazz", "note down milk"] { #expect(!OpenTalk.corrects(t), "\(t)") }

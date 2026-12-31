@@ -153,6 +153,8 @@ private final class NoBrain: Brain {
     /// The last eight requests, what came of them and where, for "no, the other one" and "go back and check that". Memory only, never on disk.
     private var talk: [(at: ContinuousClock.Instant, home: Front?, done: Done)] = []
     private var trail: [String] { get { job.trail } set { job.trail = newValue } }
+    /// Answers that were cut off before their request was over.
+    private var unheard: [String: String] = [:]
     private var recent: [String] { Done.lines(talk.map { ($0.done, Int($0.at.duration(to: .now).ms / 60_000)) }) }
     private var panel: Front? { get { job.panel } set { job.panel = newValue } }
     private var under: pid_t? { get { job.under } set { job.under = newValue } }
@@ -164,6 +166,8 @@ private final class NoBrain: Brain {
     /// The request that asks, and when its question came up.
     private var asker: Job?
     private var questionAt = ContinuousClock.now
+    /// The owner's words in the last read, while OsmoDive speaks.
+    private var over = ""
     /// Each finished command starts while the owner says the rest. Off at first: see README.
     @Published var instant = !testing && UserDefaults.standard.bool(forKey: "instant") { didSet { if !testing { UserDefaults.standard.set(instant, forKey: "instant") } } }
     /// Separate tasks joined by "also", "at the same time" or "meanwhile" run as parallel requests. On at first.
@@ -256,11 +260,12 @@ private final class NoBrain: Brain {
             self.watchEyes()
             if self.question == nil { if let left = self.jobs.last { self.status = left.line } else { self.finish(self.status) } }
         }
+        speaker.onCut = { [weak self] line, missed in self?.cut(line, missed) }
         mic.onSpeech = { [weak self] in
             guard let self else { return }
             // A new request: the last one never got a clean end, and a stop was for that one.
             self.fresh()
-            self.speechAt = .now
+            self.speechAt = .now; self.over = ""
             guard self.question == nil else { return }
             if self.running { if self.handsFree, !self.nameOnly, !self.speaker.isSpeaking { self.heldFor = "-"; self.holdStill("") }; return }
             self.begin()
@@ -269,10 +274,11 @@ private final class NoBrain: Brain {
         }
         mic.onPartial = { [weak self] text, paused in self?.partial(text, paused: paused) }
         mic.onWords = { [weak self] text, quiet in self?.heard(text, quiet: quiet) }
-        mic.onCleared = { [weak self] in self?.dropLive() }
-        mic.onMissed = { [weak self] in self?.dropLive(); if let self, !self.running, !self.nameOnly { self.finish("I missed that. Say it again.") } }
+        mic.onCleared = { [weak self] in self?.dropLive(); self?.speaker.resume() }
+        mic.onMissed = { [weak self] in self?.dropLive(); self?.speaker.resume(); if let self, !self.running, !self.nameOnly, self.speaker.said(since: self.speechAt).isEmpty { self.finish("I missed that. Say it again.") } }
         mic.onHeld = { [weak self] other in
             guard let self, self.handsFree else { return }
+            self.speaker.resume()
             self.begin()
             guard !self.running else { return }
             let name = other.flatMap { b in NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == b }?.localizedName } ?? "another app"
@@ -365,14 +371,41 @@ private final class NoBrain: Brain {
         if heldSince.duration(to: .now) < .seconds(8) { quietUntil = max(quietUntil, .now + .milliseconds(text.isEmpty ? 700 : 1500)) }
     }
 
+    /// Without echo cancelling, comparing words is not enough to act on. While it talks, only its name or "stop" counts.
+    private func deaf(_ text: String) -> Bool {
+        (speaker.isAudible || speaker.paused) && !mic.echoCancelled && OpenTalk.direct(text) == nil && ![.stop, .off].contains(OpenTalk.kind(text))
+    }
+
+    /// What the owner said, without OsmoDive's own voice. Nil when the microphone heard only that.
+    private func own(_ heard: String) -> String? {
+        let said = speaker.said(since: speechAt)
+        return said.isEmpty ? heard : OwnVoice.rest(heard, spoken: said)
+    }
+
+    /// The owner talked over an answer, so the AI must know what they did not hear of it. Nil when they heard it after all.
+    private func cut(_ answer: String, _ missed: String?) {
+        if let i = talk.lastIndex(where: { $0.done.answer?.trimmingCharacters(in: .whitespacesAndNewlines) == answer }) { talk[i].done.missed = missed } else { unheard[answer] = missed }
+    }
+
     /// The words so far. Opens the apps named first, and lets the AI think about the rest early.
-    private func partial(_ text: String, paused: Bool) {
-        if handsFree, nameOnly, calledUntil < .now, OpenTalk.direct(text) == nil { return }
+    private func partial(_ heard: String, paused: Bool) {
+        guard handsFree else { return follow(heard, paused: paused) }
+        guard let text = own(heard) else { over = ""; ahead.miss = "speaking"; mic.echoed(); return }
+        if deaf(text) { ahead.miss = "speaking"; return }
+        if nameOnly, calledUntil < .now, OpenTalk.direct(text) == nil { return }
+        // The owner talks over it, so it is quiet. "Okay" and the like only show that they listen.
+        defer { over = text }
+        if speaker.isSpeaking, OwnVoice.steady(text, over), question != nil || OpenTalk.kind(OpenTalk.direct(text) ?? text) != .ignore { speaker.pause() }
         // In instant mode the next words belong to the parts that already run.
-        if running, handsFree, !speaker.isSpeaking, !said.open { holdStill(text) }
+        if running, !speaker.isSpeaking, !said.open { holdStill(text) }
+        // More words may change which ones were its own, so nothing starts early.
+        guard text == heard else { ahead.miss = "speaking"; return }
+        follow(text, paused: paused)
+    }
+
+    private func follow(_ text: String, paused: Bool) {
         defer { if instant { instantly(text, paused: paused) } }
         guard !running, hands == nil, question == nil, waiting.isEmpty, ahead.touches == touches else { ahead.miss = ahead.touches == touches ? "busy" : "touched"; return }
-        if handsFree, speaker.isAudible, !mic.echoCancelled { ahead.miss = "speaking"; return }
         fast.wake()
         let named = OpenTalk.direct(text), text = named ?? text
         let key = text.searchKey, same = paused || key == ahead.last
@@ -439,7 +472,6 @@ private final class NoBrain: Brain {
     private func instantly(_ text: String, paused: Bool) {
         // With other requests running, new words may change them. That stays as it is.
         guard !said.hushed, question == nil, waiting.isEmpty, ahead.touches == touches, jobs.allSatisfy({ said.talking($0.live) }) else { return }
-        if handsFree, speaker.isAudible, !mic.echoCancelled { return }
         let named = OpenTalk.direct(text), words = named ?? text
         var paused = paused
         var ends = Clauses.pauseEnds
@@ -626,7 +658,7 @@ private final class NoBrain: Brain {
         if on { awakeToken = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Hands-free listening") }
         else if let t = awakeToken { ProcessInfo.processInfo.endActivity(t); awakeToken = nil }
         watchEyes()
-        guard on else { mic.stop(); return finish(message ?? "Hands-free off") }
+        guard on else { mic.stop(); speaker.drop(); return finish(message ?? "Hands-free off") }
         guard Parakeet.installed else { return setHandsFree(false, "Hands-free needs the speech model. Set it up in the OsmoDive window first.") }
         guard AXIsProcessTrusted() else { setHandsFree(false); return finish("Turn on OsmoDive in System Settings, Privacy & Security, Accessibility") }
         show("Starting hands-free")
@@ -645,12 +677,15 @@ private final class NoBrain: Brain {
         }
     }
 
-    private func heard(_ text: String, quiet: Double) {
+    private func heard(_ words: String, quiet: Double) {
         // The owner has finished. Any part instant mode started is now an ordinary request.
         defer { dropLive() }
+        // It went quiet to listen. Words that were not for it must not cost the owner the rest of the answer.
+        var mine = false
+        defer { if mine { speaker.drop() } else { speaker.resume() } }
         guard handsFree else { return }
-        // Without echo cancelling, Dive would answer its own voice.
-        if speaker.isAudible, !mic.echoCancelled { return }
+        // Dive must not answer its own voice.
+        guard var text = own(words), !deaf(text) else { return }
         // The owner stopped everything part way through these words.
         if said.hushed { return }
         var instead: Job?
@@ -663,21 +698,22 @@ private final class NoBrain: Brain {
             }
         }
         if OpenTalk.calls(text) {
+            mine = true
             calledUntil = .now + .seconds(8); quietUntil = max(quietUntil, .now + .seconds(3))
             return running ? () : finish("Yes?")
         }
-        var text = text
         let named = OpenTalk.direct(text)
         if named == nil, calledUntil > .now { text = "Dive, " + text }
         calledUntil = .now
         let words = OpenTalk.direct(text)
         // Someone else may be talking. Only "stop" needs no name.
         if nameOnly, words == nil, ![.stop, .off].contains(OpenTalk.kind(text)) { return }
+        mine = OpenTalk.kind(words ?? text) != .ignore
         switch OpenTalk.kind(words ?? text) {
         case .ignore: return
         case .off: setHandsFree(false)
         case .stop:
-            guard running || !waiting.isEmpty || speaker.isSpeaking else { return }
+            guard running || !waiting.isEmpty || speaker.isSpeaking || speaker.paused else { return }
             halt()
         case .request:
             // While it scrolls for reading, new words are for now, not for later.
@@ -716,7 +752,7 @@ private final class NoBrain: Brain {
         touches += 1
         if question != nil { if escape { reply(false) }; return }
         // The work is done and only the reply still sounds. Other keys are the owner carrying on while they listen.
-        if escape, !running, speaker.isSpeaking { speaker.stop(); if !listening { return } }
+        if escape, !running, speaker.isSpeaking || speaker.paused { speaker.stop(); if !listening { return } }
         guard running || listening, ContinuousClock.now > grace else { return }
         // Nothing has happened yet, so a click is the owner carrying on, not taking over.
         if handsFree, running, !escape, jobs.allSatisfy({ $0.mark.steps == 0 }) { return }
@@ -955,7 +991,7 @@ private final class NoBrain: Brain {
             while true {
                 try? await sleepMS(100)
                 guard let self, !j.ended, !j.mark.said, !j.mark.ignored, j.task?.isCancelled == false else { return }
-                // Without echo cancelling, "stop" would not be heard while it speaks. Never talk over the owner, a question or another request.
+                // Never talk over the owner, a question or another request.
                 guard self.talks, !self.handsFree || self.mic.echoCancelled,
                       self.jobs.count == 1, self.question == nil, !self.listening, self.quietUntil < .now, !self.speaker.isSpeaking else { continue }
                 // Heard means the AI has answered, so the words were a request and not talk in the room.
@@ -1976,7 +2012,9 @@ private final class NoBrain: Brain {
         if !mark.ignored, !mark.rejoined {
             let end = mark.failed ? "failed" : mark.stopped ? "the owner stopped it" : "done"
             let home = job.home, id = job.id
-            talk.append((.now, home, Done(id: id, said: request, app: home?.name ?? "", steps: trail, answer: mark.said ? job.line : nil, end: end)))
+            var done = Done(id: id, said: request, app: home?.name ?? "", steps: trail, answer: mark.said ? job.line : nil, end: end)
+            done.missed = unheard[job.line.trimmingCharacters(in: .whitespacesAndNewlines)]; unheard = [:]
+            talk.append((.now, home, done))
             if talk.count > 8 { talk.removeFirst() }
             if let home { Task { let t = await screen.title(home); if let i = talk.firstIndex(where: { $0.done.id == id }) { talk[i].done.title = t } } }
         }

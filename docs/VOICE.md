@@ -67,7 +67,7 @@ OsmoDive's own short answers are spoken by the voice chosen under Listening > Sp
 
 OpenAI itself is not offered as a speech voice: its speech endpoint is due to shut down on 2027-01-06.
 
-- Sound plays as it streams, so the first words come early. Two replies wait for each other. A server that redirects to another server is refused, and the Mac voice speaks. Without echo cancelling, hands-free cannot hear you while a reply sounds, so press Escape to stop it. While a request still runs, any key or "stop" silences the reply and cancels the request.
+- Sound plays as it streams, so the first words come early. Two replies wait for each other. A server that redirects to another server is refused, and the Mac voice speaks. In hands-free you can talk over a reply: OsmoDive knows what it is saying, so it takes its own words out of what the microphone heard, goes quiet and does what you asked. This also works when echo cancelling fails, as it does with some virtual microphones. A single short word over a loud reply may be lost, so use a few words or press Escape. While a request still runs, any key or "stop" silences the reply and cancels the request.
 - Any failure, or no sound within 4 seconds, says the line with the Mac voice and shows the reason in the settings.
 - Talk while it works (off by default): fixed lines at 1.5, 12 and 30 seconds after the end of talk, only while one request runs. The first is skipped when the request has already acted. In hands-free, words without OsmoDive's name get no line until the AI has taken them as a request. The rules are `ProgressLine` in DiveCore.
 - Replies are cut at about 600 characters. The text and keys are never logged, and keys are taken out of error lines.

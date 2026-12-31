@@ -40,6 +40,8 @@ import Foundation
 
     private let synth = AVSpeechSynthesizer()
     private var line: Line?, count = 0
+    /// The last lines, and when each one ended.
+    private var lately: [(text: String, until: ContinuousClock.Instant?)] = []
     /// Answers that wait until the current one has been said.
     private var next: [Line] = []
     /// The system utterance that belongs to the current line.
@@ -81,17 +83,76 @@ import Foundation
     /// A short line in the speech language, in the chosen voice. Runs whatever `when` says.
     func preview() { start(VoiceRanking.sample(SpeechLanguage.current.id), language: SpeechLanguage.current.id, kind: .sample) }
 
+    /// What was said out loud since `start`, which the microphone may have heard. A wireless microphone brings the end of a line up to a second late.
+    func said(since start: ContinuousClock.Instant) -> String {
+        lately.filter { $0.until.map { $0 > start - .milliseconds(1500) } ?? true }.map(\.text).joined(separator: " ")
+    }
+
+    /// An answer stopped before its end: the whole line and what was not heard of it. Nil when it goes on after all.
+    var onCut: (String, String?) -> Void = { _, _ in }
+    /// How far the voice is in the line: where the word it says now begins.
+    private var place = 0
+    /// Samples of the cloud voice that were handed to the player for this line.
+    private var given = 0
+
+    /// A cloud voice does not say which word it is at, so its place is a guess from the time.
+    private func reach(_ line: Line) -> Int {
+        guard spoken == nil else { return place }
+        guard sounded, let player, let now = player.lastRenderTime, let time = player.playerTime(forNodeTime: now), time.sampleRate > 0 else { return place }
+        let seconds = Double(time.sampleTime) / time.sampleRate, length = Double((line.text as NSString).length)
+        return Int(streamEnded && given > 0 ? length * min(1, seconds * Double(SpokenWire.rate) / Double(given)) : min(length, seconds * 14))
+    }
+
+    private func cut() {
+        if let line, line.kind == .answer {
+            if !paused { place = reach(line) }
+            onCut(line.text, Done.missed(line.text, from: place))
+        }
+        for l in next where l.kind == .answer { onCut(l.text, l.text) }
+    }
+
+    /// It went quiet because someone talks over it. `isSpeaking` is false until it goes on.
+    private(set) var paused = false
+
+    /// Quiet at once. `resume` says the rest and `drop` forgets it.
+    func pause() {
+        guard isSpeaking, let line else { return }
+        // A line about the work is old by the time it could go on, and a cloud voice that has not sounded yet has nothing to pause.
+        guard line.kind != .progress, isAudible else { return stop() }
+        cut()
+        paused = true; isSpeaking = false
+        hush()
+        if spoken != nil { synth.pauseSpeaking(at: .immediate) } else { player?.pause() }
+    }
+
+    /// The words over it were not for OsmoDive, so the owner gets the rest.
+    func resume() {
+        guard paused, line != nil else { return }
+        paused = false; isSpeaking = true
+        for l in [line].compactMap({ $0 }) + next { onCut(l.text, nil) }
+        if let i = lately.indices.last { lately[i].until = nil }
+        if spoken != nil { synth.continueSpeaking() } else { player?.play() }
+    }
+
+    func drop() { if paused { stop() } }
+
+    private func hush() { if let i = lately.indices.last, lately[i].until == nil { lately[i].until = .now } }
+
     func stop() {
+        if !paused { cut() }
         count += 1; line = nil; next.removeAll()
+        hush()
         endCloud()
         if spoken != nil || synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
         spoken = nil
-        isSpeaking = false
+        isSpeaking = false; paused = false
     }
 
     private func start(_ text: String, language: String, kind: Line.Kind) {
         guard !previewOnly else { return }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Something new to say replaces a line that waits, or both would wait.
+        drop()
         if kind == .answer, line?.kind == .answer {
             guard !words.isEmpty else { return }
             count += 1
@@ -105,8 +166,9 @@ import Foundation
     }
 
     private func begin(_ now: Line) {
-        line = now
+        line = now; place = 0; given = 0
         isSpeaking = true
+        lately = lately.suffix(7) + [(now.text, nil)]
         if testing { began.append("\(now.kind)") }
         switch settings.voice.effective(privateMode: privateMode) {
         case .system(let id): system(now, voice: id)
@@ -134,7 +196,8 @@ import Foundation
 
     private func finished(_ id: Int) {
         guard line?.id == id else { return }
-        line = nil; spoken = nil
+        line = nil; spoken = nil; paused = false
+        hush()
         endCloud()
         if !next.isEmpty { return begin(next.removeFirst()) }
         isSpeaking = false
@@ -209,11 +272,11 @@ import Foundation
         guard let buffer = AVAudioPCMBuffer(pcmFormat: Self.format, frameCapacity: AVAudioFrameCount(samples.count)), let to = buffer.floatChannelData?[0] else { return true }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { to.update(from: $0.baseAddress!, count: samples.count) }
-        pending += 1
+        pending += 1; given += samples.count
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in self?.played(id) }
         }
-        if !player.isPlaying { player.play() }
+        if !paused, !player.isPlaying { player.play() }
         if !sounded { sounded = true; problem = nil; watchdog?.cancel() }
         return true
     }
@@ -243,6 +306,7 @@ import Foundation
     /// The cloud voice failed: say the same line with the Mac voice and keep the reason.
     private func fallBack(_ id: Int, _ why: String) {
         guard let l = line, l.id == id, spoken == nil else { return }
+        if paused { problem = why; return stop() }
         problem = why
         endCloud()
         system(l, voice: nil)
@@ -365,6 +429,11 @@ import Foundation
 extension Speaker: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { done(ObjectIdentifier(utterance)) }
     nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { done(ObjectIdentifier(utterance)) }
+
+    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance) {
+        let u = ObjectIdentifier(utterance), at = range.location
+        Task { @MainActor [weak self] in if let self, self.spoken == u, !self.paused { self.place = at } }
+    }
 
     private nonisolated func done(_ u: ObjectIdentifier) {
         Task { @MainActor [weak self] in
