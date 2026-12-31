@@ -24,6 +24,12 @@ private func click(_ label: String, bundle: String = "com.apple.mail") -> Verdic
     }
 }
 
+@Test func otherFormsOfRiskyWordsAskToo() {
+    for label in ["Zulassen", "Zainstalować", "Wylogować", "Zaakceptuj", "Déconnecter", "Arrêter", "Quitar", "Installare", "Acquistare", "Cancellare", "Arresta il sistema", "Encerrar sessão", "Installeren", "Deïnstalleren", "Accepteren", "Abonneren"] {
+        guard case .confirm = click(label) else { Issue.record("\(label) should ask"); continue }
+    }
+}
+
 @Test func everydayButtonsStayQuiet() {
     // English labels that look like other languages' stems must not start asking.
     let quiet = ["Save", "Back", "Compress", "Scale to Fit", "Spending", "Kaufland", "Posted", "Last message", "Uložit", "Zpět", "Hledat",

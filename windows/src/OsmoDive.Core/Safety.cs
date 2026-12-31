@@ -38,6 +38,15 @@ public static class Safety
 
     private static readonly Regex Runs = new(@"(?i)\b(run|execute|debug|paste|play|start|launch|continue)\b", O);
 
+    /// <summary>The same in the other languages, matched on folded text (Words.Fold).</summary>
+    private static readonly Regex RiskyAbroad = Words.Pattern(Words.Risky), RunsAbroad = Words.Pattern(Words.Runs);
+
+    /// <summary>A label that asks first in any language.</summary>
+    internal static bool IsRisky(string label) => Risky.IsMatch(label) || RiskyAbroad.IsMatch(Words.Fold(label));
+
+    /// <summary>A label that runs or pastes something in a code app, in any language.</summary>
+    internal static bool IsRun(string label) => Runs.IsMatch(label) || RunsAbroad.IsMatch(Words.Fold(label));
+
     // Mac original: bundle IDs (com.apple.dt., iterm, raycast, xcode, automator, shortcuts, keyboardmaestro...). Windows matches executable names.
     /// <summary>Apps where typed or pasted text can run as code. Matched broadly: a wrong match only costs a question.</summary>
     private static readonly Regex CodeApps = new(
@@ -167,14 +176,14 @@ public static class Safety
             {
                 if (target is null) return new Verdict.Deny("That control is gone.");
                 if (target.Label.Length == 0) return new Verdict.Confirm($"Click a {target.Role} with no name?");
-                var ask = Risky.IsMatch(target.Label) || (RunsCode(bundle) && Runs.IsMatch(target.Label));
+                var ask = IsRisky(target.Label) || (RunsCode(bundle) && IsRun(target.Label));
                 return ask ? new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(target.Label, 60))}”?") : new Verdict.Allow();
             }
             case Step.Point p:
             {
                 // The AI chose the name from a picture, so what Windows knows about that place counts as well.
                 var names = new[] { p.Name, target?.Label ?? "" };
-                if (names.Any(n => Risky.IsMatch(n) || (RunsCode(bundle) && Runs.IsMatch(n)))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”?");
+                if (names.Any(n => IsRisky(n) || (RunsCode(bundle) && IsRun(n)))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”?");
                 // A real name that shares no word with the AI's name belongs to something around the place.
                 var words = new HashSet<string>(Core.Text.Split(Router.Key(p.Name), ' '));
                 if (!words.Overlaps(Core.Text.Split(Router.Key(target?.Label ?? ""), ' '))) return new Verdict.Confirm($"Click “{Shown(Core.Text.Prefix(p.Name, 60))}”? Only the AI can name it, from the picture.");
