@@ -206,6 +206,9 @@ final class Mono16 {
         }
     }
 
+    /// All of it was OsmoDive's own voice. Only the end stays, so the owner is heard at any point of a long reply.
+    func echoed() { if samples.count > 6 * 16000 { samples.removeFirst(samples.count - 3 * 16000) } }
+
     private func clear() { talk += 1; open = false; asked = false; words = nil; tries = 0; turn += 1; samples.removeAll(keepingCapacity: true) }
 
     private func release() {
