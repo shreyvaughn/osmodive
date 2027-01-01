@@ -63,6 +63,8 @@ actor Screen {
         kAXDisclosureTriangleRole: "disclosure",
     ]
     private let system = AXUIElementCreateSystemWide()
+    /// Running apps made for iPhone or iPad, such as WhatsApp.
+    private var phoneApps: Set<pid_t> = []
 
     init() { AXUIElementSetMessagingTimeout(system, 0.25) }
 
@@ -194,11 +196,15 @@ actor Screen {
             guard let role = v[0] as? String else { continue }
             let box = rect(v, 5)
             if inWindow, index > 1, let box, box.width > 0, box.height > 0, !box.intersects(frame), role != kAXMenuRole, role != kAXSheetRole { continue }
-            if let kind = Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : nil), let box, box.width > 2, box.height > 2, (v[4] as? Bool) != false {
+            if v[1] as? String == "iOSContentGroup" { phoneApps.insert(front.pid) }
+            let text = textItem(node, role, v, front.pid)
+            // The name of a file in a list row is part of that row.
+            let part = text == "file" && row != nil
+            if !part, let kind = text ?? Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : nil), let box, box.width > 2, box.height > 2, (v[4] as? Bool) != false {
                 items.append(Item(target: target(node, role: role, kind: kind, values: v, box: box), element: node, row: row))
                 if kind == "row" { row = items.count - 1 }
             }
-            if role == kAXMenuBarItemRole || role == kAXStaticTextRole || role == kAXTextFieldRole || role == kAXTextAreaRole { continue }
+            if role == kAXMenuBarItemRole || (role == kAXStaticTextRole && text == nil) || role == kAXTextFieldRole || role == kAXTextAreaRole { continue }
             if role == kAXTableRole || role == kAXOutlineRole, let rows = copy(node, kAXVisibleRowsAttribute) as? [AXUIElement], !rows.isEmpty {
                 queue += rows.prefix(200).map { ($0, inWindow, row) }
             } else if let kids = v[7] as? [AXUIElement] {
@@ -222,11 +228,34 @@ actor Screen {
         return current(node)
     }
 
+    /// Things the owner can use that macOS reports as text only. Nil for ordinary text and controls.
+    /// An app made for iPhone or iPad gives a chat, a message or a sidebar entry as plain text, and that text is the control.
+    /// Finder gives a file outside a list row as the text field with its name.
+    private func textItem(_ node: AXUIElement, _ role: String, _ v: [AnyObject?], _ pid: pid_t) -> String? {
+        // While the owner renames a file, its name is a field to type in.
+        if role == kAXTextFieldRole { return fileName(node) == nil || (copy(node, kAXFocusedAttribute) as? Bool) == true ? nil : "file" }
+        guard role == kAXStaticTextRole, phoneApps.contains(pid), [v[2], v[3]].contains(where: { ($0 as? String)?.trimmed.isEmpty == false }),
+              let box = rect(v, 5), box.height >= 28 else { return nil }   // Dates and captions are lower.
+        return "item"
+    }
+
+    /// The file a text field in Finder names. Only Finder answers this, so it is never something the owner wrote in a form.
+    private func fileName(_ node: AXUIElement) -> String? {
+        guard let name = (copy(node, "AXFilename") as? String)?.trimmed, !name.isEmpty else { return nil }
+        return name
+    }
+
+    private func pid(_ node: AXUIElement) -> pid_t {
+        var pid: pid_t = 0
+        AXUIElementGetPid(node, &pid)
+        return pid
+    }
+
     /// The same control read again, so a stale or renamed control never gets a click.
     func current(_ node: AXUIElement) -> Target? {
         let v = read(node, Self.keys)
         guard let role = v[0] as? String else { return nil }
-        return target(node, role: role, kind: Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : role), values: v, box: rect(v, 5) ?? .zero)
+        return target(node, role: role, kind: textItem(node, role, v, pid(node)) ?? Self.kinds[role] ?? ((v[1] as? String)?.hasPrefix("AXNotificationCenter") == true ? "notification" : role), values: v, box: rect(v, 5) ?? .zero)
     }
 
     enum Hit { case clear, covered, otherApp }
@@ -261,7 +290,7 @@ actor Screen {
                 let own = role == kAXStaticTextRole ? copy(walk, kAXValueAttribute) as? String : nil
                 text = [own, v[2] as? String, v[3] as? String].lazy.compactMap { $0?.trimmed }.first { !$0.isEmpty } ?? ""
             }
-            if let kind = Self.kinds[role], let box = rect(v, 5), box.width > 2, box.height > 2 {
+            if let kind = textItem(walk, role, v, pid) ?? Self.kinds[role], let box = rect(v, 5), box.width > 2, box.height > 2 {
                 item = Item(target: target(walk, role: role, kind: kind, values: v, box: box), element: walk); break
             }
             guard let up = element(walk, kAXParentAttribute) else { break }
@@ -399,7 +428,7 @@ actor Screen {
         // Never read what is written inside a text field.
         if label.isEmpty, !["field", "textarea", "search", "password"].contains(kind) {
             var left = 8
-            label = text(inside: v[7] as? [AXUIElement] ?? [], left: &left)
+            label = kind == "file" ? fileName(node) ?? "" : text(inside: v[7] as? [AXUIElement] ?? [], left: &left)
         }
         let checked = kind == "checkbox" || kind == "radio" ? (copy(node, kAXValueAttribute) as? NSNumber).map { $0 != 0 } : nil
         return Target(role: kind, label: String(label.prefix(120)), checked: checked, rect: box)
@@ -409,7 +438,8 @@ actor Screen {
         for node in nodes where left > 0 {
             left -= 1
             let v = read(node, [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXChildrenAttribute])
-            let own = v[0] as? String == kAXStaticTextRole ? copy(node, kAXValueAttribute) as? String : nil
+            let role = v[0] as? String
+            let own = role == kAXStaticTextRole ? copy(node, kAXValueAttribute) as? String : role == kAXTextFieldRole ? fileName(node) : nil
             for s in [own, v[1] as? String, v[2] as? String] { if let s = s?.trimmed, !s.isEmpty { return s } }
             let deeper = text(inside: v[3] as? [AXUIElement] ?? [], left: &left)
             if !deeper.isEmpty { return deeper }

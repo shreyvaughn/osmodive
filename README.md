@@ -181,7 +181,7 @@ Password fields and dangerous shell text are refused in both. So are web address
 ## What leaves your Mac
 Simple commands send nothing. For everything else, your chosen AI gets:
 - your request, and up to eight earlier ones with their app, window title and result
-- the name of the app in front, the names of your installed apps, and the names of visible controls (a list row can contain an email subject, for example)
+- the name of the app in front, the names of your installed apps, and the names of visible controls (a list row can contain an email subject, for example, and in WhatsApp each message on screen is one)
 - the visible text of the window in front, when the request needs reading. With "Faster answers about the screen" on (off by default), it goes along with a question at once, except from known password apps
 - the names and places of your open windows, when you talk about where something is
 - a picture of one window or the whole screen, only with "Look at pictures" on and only when a request needs to see. It can hold anything visible there, such as messages. OsmoDive leaves its own window and known password apps out, and never saves a picture to disk
